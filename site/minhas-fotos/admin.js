@@ -87,6 +87,7 @@
     const saida = [];
     conferir = { sem: [], dif: [], erro: [] };
     minis = [];
+    todosRostos = [];
     let nRostos = 0, comRosto = 0, erros = 0;
     const inicio = performance.now();
     for (let i = 0; i < pares.length && !parar; i++) {
@@ -98,15 +99,17 @@
         const achados = (await LYRA.rostos(canvas)).filter((a) => Math.max(a.caixa[2], a.caixa[3]) >= minimo);
         const bons = achados.filter((a) => a.bom), ruins = achados.filter((a) => !a.bom);
         r = bons.map((a) => ({ b: a.caixa, ...LYRA.descParaTexto(a.desc) }));
+        const fi = saida.length;
+        bons.forEach((a, ri) => todosRostos.push({ fi, ri, desc: a.desc, nota: a.nota, mini: recorteRosto(canvas, a.caixa) }));
         if (!achados.length) x = "sem";
         else if (ruins.length) x = "dif";
-        if (x) conferir[x].push({ n: d.n, mini: miniaturaMarcada(canvas, ruins), bons: bons.length, ruins: ruins.length });
+        if (x) conferir[x].push({ fi, n: d.n, mini: miniaturaMarcada(canvas, ruins), bons: bons.length, ruins: ruins.length });
         minis.push({ id: d.id, n: d.n, rostos: bons.length, mini: miniaturaSimples(canvas, 200) });
         canvas.width = canvas.height = 0;
       } catch (e) {
         erros++;
         x = "sem";
-        conferir.erro.push({ n: d.n });
+        conferir.erro.push({ fi: saida.length, n: d.n });
         console.warn("Falhou:", arquivo.name, e);
       }
       nRostos += r.length;
@@ -132,12 +135,18 @@
       modelo: "human 3.3.6 · faceres",
       fotos: saida,
     };
+    status.textContent += " · separando as pessoas…";
+    await new Promise((ok) => setTimeout(ok, 30));
+    pessoas = agruparPessoas(todosRostos);
+    // no índice: cada pessoa = lista de [foto, rosto]; as fotos marcadas à mão ganham "m": [pessoas]
+    indice.pessoas = pessoas.map((p) => p.membros.map((m) => [m.fi, m.ri]));
+    status.textContent = status.textContent.replace(" · separando as pessoas…", ` · ${pessoas.length} pessoas`);
     $("#numeros").innerHTML = `<div><b>${pares.length}</b>fotos analisadas</div><div><b>${comRosto}</b>com rosto reconhecido</div><div><b>${nRostos}</b>rostos</div><div><b>${conferir.sem.length}</b>sem rosto</div><div><b>${conferir.dif.length}</b>com rosto duvidoso</div>` + (erros ? `<div><b>${erros}</b>não abriram</div>` : "");
     $("#numeros").hidden = false;
     mostrarConferir();
     // capa sugerida: a foto com mais gente reconhecida (dá para trocar no passo 4)
     const sugerida = minis.reduce((a, b) => (b.rostos > a.rostos ? b : a), minis[0]);
-    baixado = false;
+    baixado = false; pendente = true;
     escolherCapa(sugerida && sugerida.id);
     prepararLink();
     liberar(4);
@@ -167,8 +176,7 @@
       grade.innerHTML = minis.map((f) =>
         `<button type="button" data-capa="${esc(f.id)}" aria-pressed="false" title="${esc(f.n)}"><img src="${f.mini}" alt="${esc(f.n)}" loading="lazy"></button>`).join("");
     for (const b of grade.children) b.setAttribute("aria-pressed", b.dataset.capa === id);
-    if (baixado && antes !== indice.capa)
-      $("#res4").innerHTML = `<div class="mf-erro">Você trocou a capa. Baixe o lyra-indice.json de novo e substitua o que está no Drive.</div>`;
+    if (antes !== indice.capa) avisarMudou("trocou a capa");
   }
   $("#capa-grade").addEventListener("click", (e) => {
     const b = e.target.closest("[data-capa]");
@@ -190,10 +198,113 @@
     return c.toDataURL("image/jpeg", 0.75);
   }
 
+  // ---------- pessoas (rostos parecidos agrupados) ----------
+  let todosRostos = [], pessoas = [];
+
+  function recorteRosto(canvas, [x, y, w, h]) {
+    const W = canvas.width, H = canvas.height;
+    const lado = Math.max(w * W, h * H) * 1.5, cx = (x + w / 2) * W, cy = (y + h / 2) * H;
+    const c = document.createElement("canvas");
+    c.width = c.height = 72;
+    c.getContext("2d").drawImage(canvas, cx - lado / 2, cy - lado / 2, lado, lado, 0, 0, 72, 72);
+    return c.toDataURL("image/jpeg", 0.7);
+  }
+
+  // Junta rostos parecidos: cada rosto entra no grupo cuja "média" mais se parece com ele,
+  // se passar do limiarCerto; senão começa um grupo novo. A mesma pessoa pode virar 2 grupos
+  // (ângulos muito diferentes); aí é só marcar os dois.
+  function agruparPessoas(rostos) {
+    const grupos = [];
+    const ordem = [...rostos].sort((a, b) => b.nota - a.nota); // os rostos mais nítidos primeiro
+    for (const r of ordem) {
+      let melhor = null, nota = 0;
+      for (const g of grupos) {
+        const s = LYRA.parecido(g.media, r.desc);
+        if (s > nota) { nota = s; melhor = g; }
+      }
+      if (melhor && nota >= CFG.limiarCerto) {
+        const n = melhor.membros.length;
+        melhor.media = melhor.media.map((v, i) => (v * n + r.desc[i]) / (n + 1));
+        melhor.membros.push(r);
+      } else grupos.push({ media: [...r.desc], membros: [r] });
+    }
+    const fotosDe = (g) => new Set(g.membros.map((m) => m.fi)).size;
+    grupos.sort((a, b) => fotosDe(b) - fotosDe(a));
+    return grupos.map((g, i) => ({ i, membros: g.membros, fotos: fotosDe(g), mini: g.membros[0].mini }));
+  }
+
+  function marcadas(fi) { return indice.fotos[fi].m || []; }
+
+  function chipsPessoas(fi) {
+    const m = marcadas(fi);
+    return m.length
+      ? m.map((k) => `<img class="mf-chip" src="${pessoas[k].mini}" alt="Pessoa ${k + 1}" title="Pessoa ${k + 1}">`).join("")
+      : `<span class="mf-status">ninguém marcado</span>`;
+  }
+
+  // Avisa antes de fechar a página se tem coisa que ainda não foi baixada no lyra-indice.json.
+  let pendente = false;
+  addEventListener("beforeunload", (e) => { if (pendente) { e.preventDefault(); e.returnValue = ""; } });
+
+  function avisarMudou(oque) {
+    pendente = true;
+    if (baixado)
+      $("#res4").innerHTML = `<div class="mf-erro">Você ${oque}. Baixe o lyra-indice.json de novo e substitua o que está no Drive.</div>`;
+  }
+
+  // Painel "Quem está nesta foto?"
+  let fotoEmEdicao = null;
+  function abrirQuemEsta(fi, mini) {
+    fotoEmEdicao = fi;
+    let p = $("#quem-painel");
+    if (!p) {
+      p = document.createElement("div");
+      p.id = "quem-painel";
+      p.className = "mf-painel";
+      p.innerHTML = `<div class="mf-painel-corpo" role="dialog" aria-modal="true" aria-labelledby="quem-titulo">
+        <div class="mf-painel-cab"><div><h2 id="quem-titulo">Quem está nesta foto?</h2>
+        <p class="mf-status">Toque nas pessoas. Quando elas fizerem a selfie, esta foto aparece junto com as delas.</p></div>
+        <button class="mf-fechar" data-fechar aria-label="Fechar">&times;</button></div>
+        <img class="mf-quem-foto" alt=""><p class="mf-status mf-quem-nome"></p>
+        <div class="mf-pessoas"></div>
+        <div class="mf-acoes" style="margin-top:16px"><button class="mf-botao" data-fechar>Pronto</button></div></div>`;
+      document.body.appendChild(p);
+      p.addEventListener("click", (e) => {
+        if (e.target === p || e.target.closest("[data-fechar]")) return fecharQuemEsta();
+        const b = e.target.closest("[data-pessoa]");
+        if (!b) return;
+        const k = +b.dataset.pessoa, f = indice.fotos[fotoEmEdicao];
+        const m = new Set(f.m || []);
+        m.has(k) ? m.delete(k) : m.add(k);
+        if (m.size) f.m = [...m].sort((a, c) => a - c); else delete f.m;
+        b.setAttribute("aria-pressed", m.has(k));
+        avisarMudou("mudou quem está nas fotos");
+      });
+    }
+    p.querySelector(".mf-quem-foto").src = mini;
+    p.querySelector(".mf-quem-nome").textContent = indice.fotos[fi].n;
+    const m = new Set(marcadas(fi));
+    p.querySelector(".mf-pessoas").innerHTML = pessoas.length
+      ? pessoas.map((pe) => `<button type="button" class="mf-pessoa" data-pessoa="${pe.i}" aria-pressed="${m.has(pe.i)}">
+          <img src="${pe.mini}" alt=""><span>Pessoa ${pe.i + 1}<small>${pe.fotos} foto${pe.fotos > 1 ? "s" : ""}</small></span></button>`).join("")
+      : `<p class="mf-status">Nenhum rosto foi reconhecido neste álbum, então não há pessoas para escolher.</p>`;
+    p.hidden = false;
+  }
+  function fecharQuemEsta() {
+    $("#quem-painel").hidden = true;
+    const card = document.querySelector(`.mf-conferir[data-fi="${fotoEmEdicao}"] .mf-chips`);
+    if (card) card.innerHTML = chipsPessoas(fotoEmEdicao);
+    const total = indice.fotos.filter((f) => f.m && f.m.length).length;
+    const cont = $("#n-marcadas");
+    if (cont) cont.textContent = total;
+  }
+
   function mostrarConferir() {
     const bloco = $("#conferir");
     const grade = (lista, legenda) => `<div class="mf-grade">${lista.map((f) =>
-      `<figure class="mf-conferir"><img src="${f.mini}" alt=""><figcaption>${esc(f.n)}${legenda(f)}</figcaption></figure>`).join("")}</div>`;
+      `<figure class="mf-conferir" data-fi="${f.fi}"><img src="${f.mini}" alt=""><figcaption>${esc(f.n)}${legenda(f)}</figcaption>
+        <div class="mf-chips">${chipsPessoas(f.fi)}</div>
+        <button type="button" class="mf-botao claro pequeno" data-quem="${f.fi}">Quem está?</button></figure>`).join("")}</div>`;
     let html = "";
     if (conferir.dif.length)
       html += `<h3>Rosto duvidoso (${conferir.dif.length})</h3>
@@ -206,9 +317,14 @@
     if (conferir.erro.length)
       html += `<h3>Não abriram (${conferir.erro.length})</h3><ul class="mf-lista-curta">${conferir.erro.map((f) => `<li>${esc(f.n)}</li>`).join("")}</ul>`;
     if (!html) html = `<div class="mf-ok">Todas as fotos têm rosto reconhecido. Nada para conferir.</div>`;
-    else html = `<p class="mf-status">Vale mandar essas à mão para quem aparece nelas. <button class="mf-botao claro pequeno" id="bt-copiar-nomes">Copiar nomes dos arquivos</button></p>` + html;
+    else html = `<p class="mf-status">Em cada foto, toque em <b>Quem está?</b> e escolha a pessoa: a foto passa a aparecer para ela na busca por selfie. <b id="n-marcadas">0</b> fotos marcadas.</p>
+      <p class="mf-status"><button class="mf-botao claro pequeno" id="bt-copiar-nomes">Copiar nomes dos arquivos</button></p>` + html;
     bloco.innerHTML = `<h2>Para você conferir</h2>` + html;
     bloco.hidden = false;
+    bloco.onclick = (e) => {
+      const b = e.target.closest("[data-quem]");
+      if (b) abrirQuemEsta(+b.dataset.quem, b.closest(".mf-conferir").querySelector("img").src);
+    };
     const bt = $("#bt-copiar-nomes");
     if (bt) bt.onclick = async () => {
       const txt = [...conferir.dif.map((f) => f.n + " (rosto duvidoso)"), ...conferir.sem.map((f) => f.n + " (sem rosto)"), ...conferir.erro.map((f) => f.n + " (não abriu)")].join("\n");
@@ -235,7 +351,7 @@
     a.download = LYRA.NOME_INDICE;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    baixado = true;
+    baixado = true; pendente = false;
     $("#res4").innerHTML = `<div class="mf-ok">Baixado (${LYRA.mb(blob.size)}). Agora arraste para a pasta do freela no Drive e clique em Testar.</div>`;
   };
 
@@ -259,5 +375,5 @@
     setTimeout(() => ($("#bt-copiar").textContent = "Copiar"), 2000);
   };
 
-  window.LYRA_ADMIN = { ligar, indice: () => indice };
+  window.LYRA_ADMIN = { ligar, indice: () => indice, pessoas: () => pessoas };
 })();

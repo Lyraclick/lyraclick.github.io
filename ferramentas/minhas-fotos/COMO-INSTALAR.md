@@ -71,11 +71,14 @@ Assim a URL continua a mesma. ("Nova implantação" cria uma URL nova, que teria
 3. Cole o link da pasta do freela e clique em **Ler pasta**.
 4. Escolha a pasta com **as mesmas fotos no seu computador**. Elas são ligadas às do Drive pelo nome do arquivo.
 5. Confira o nome do evento e clique em **Analisar fotos**. Com umas 500 fotos, leva poucos minutos.
-6. Escolha a **foto de capa** (o site já sugere a foto com mais gente; toque em outra para trocar).
-7. Baixe o `lyra-indice.json` e **arraste para dentro da pasta do freela no Drive**.
-8. Clique em **Testar**. Se der certo, copie o link ou mande pelo botão do WhatsApp.
+6. Em **Para você conferir**, toque em **Quem está?** nas fotos sem rosto ou com rosto duvidoso e escolha a pessoa (o site junta os rostos parecidos em "Pessoa 1, 2…"). Quando essa pessoa fizer a selfie, a foto aparece junto com as dela.
+7. Escolha a **foto de capa** (o site já sugere a foto com mais gente; toque em outra para trocar).
+8. Baixe o `lyra-indice.json` e **arraste para dentro da pasta do freela no Drive**.
+9. Clique em **Testar**. Se der certo, copie o link ou mande pelo botão do WhatsApp.
 
-O cliente abre o link no celular, tira uma selfie, confere as fotos e toca em **Salvar na galeria**.
+O cliente abre o link no celular e vê a capa, a busca por selfie e o **álbum completo** logo abaixo. Marca as fotos (pela selfie ou no álbum) e toca em **Salvar na galeria**.
+
+Se você trocar a capa ou quem está nas fotos depois de baixar, baixe o `lyra-indice.json` de novo e substitua no Drive. As marcações ficam só na página até você baixar: não feche antes.
 
 **Para tirar do ar:** apague o `lyra-indice.json` da pasta no Drive. A busca para na hora e as fotos continuam lá.
 

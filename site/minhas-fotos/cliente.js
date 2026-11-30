@@ -3,11 +3,17 @@
   const { CFG } = LYRA;
   const $ = (s) => document.querySelector(s);
   const etapas = ["carregando", "erro", "selfie", "busca", "resultado"];
-  const mostrar = (nome) => etapas.forEach((e) => ($("#etapa-" + e).hidden = e !== nome));
+  const mostrar = (nome) => {
+    etapas.forEach((e) => ($("#etapa-" + e).hidden = e !== nome));
+    $("#album").hidden = !(nome === "selfie" || nome === "resultado"); // álbum completo sempre embaixo
+    atualizarRodape();
+  };
 
   const pasta = LYRA.idDaPasta(new URLSearchParams(location.search).get("e") || "");
   let indice = null;          // conteúdo do lyra-indice.json
-  let fotos = [];             // [{n, id, t, rostos: [Float32Array]}]
+  let fotos = [];             // [{n, id, t, m, rostos: [assinaturas]}], em ordem de nome
+  let orig = [];              // as mesmas fotos, na ordem do índice (as "pessoas" apontam para ela)
+  let pessoas = [];           // grupos de rostos da mesma pessoa: [[foto, rosto], ...]
   const selfies = [];         // [{desc, mini}]
   let certos = [], talvez = [], semRosto = [];
   const selecao = new Set();  // ids marcados
@@ -32,7 +38,9 @@
     try {
       indice = (await LYRA.api("indice", { pasta })).indice;
     } catch (e) { return erroFatal(e.message); }
-    fotos = (indice.fotos || []).map((f) => ({ n: f.n, id: f.id, t: f.t || 0, x: f.x || (f.r && f.r.length ? "" : "sem"), rostos: (f.r || []).map((r) => LYRA.textoParaDesc(r)) }));
+    orig = (indice.fotos || []).map((f) => ({ n: f.n, id: f.id, t: f.t || 0, m: f.m || [], x: f.x || (f.r && f.r.length ? "" : "sem"), rostos: (f.r || []).map((r) => LYRA.textoParaDesc(r)) }));
+    pessoas = indice.pessoas || [];
+    fotos = [...orig];
     fotos.sort((a, b) => a.n.localeCompare(b.n, "pt-BR", { numeric: true }));
     fotos.forEach((f) => porId.set(f.id, f));
 
@@ -51,6 +59,8 @@
       $("#ev-capa").hidden = false;
     }
     $("#link-pasta").href = "https://drive.google.com/drive/folders/" + encodeURIComponent(pasta);
+    $("#album-n").textContent = `· ${fotos.length} fotos`;
+    desenharGrade($("#grade-album"), fotos);
     mostrar("selfie");
   }
 
@@ -83,7 +93,7 @@
       barra.style.width = "85%";
       status.textContent = `Procurando você em ${fotos.length} fotos…`;
       await new Promise((ok) => setTimeout(ok, 30));
-      comparar(primeira);
+      comparar();
       barra.style.width = "100%";
       mostrarResultado();
     } catch (e) {
@@ -109,18 +119,28 @@
     return c.toDataURL("image/jpeg", 0.85);
   }
 
-  function comparar(primeira) {
+  function comparar() {
     certos = []; talvez = []; semRosto = [];
+    // Quanto cada "pessoa" do álbum se parece com a selfie (o melhor rosto dela).
+    const notaPessoa = pessoas.map((membros) => {
+      let p = 0;
+      for (const [fi, ri] of membros) {
+        const rosto = orig[fi] && orig[fi].rostos[ri];
+        if (rosto) for (const s of selfies) p = Math.max(p, LYRA.parecido(rosto, s.desc));
+      }
+      return p;
+    });
     for (const f of fotos) {
       let p = 0;
       for (const rosto of f.rostos) for (const s of selfies) p = Math.max(p, LYRA.parecido(rosto, s.desc));
+      // fotos em que a Lyra Click marcou à mão quem está
+      for (const k of f.m) p = Math.max(p, notaPessoa[k] || 0);
       f.p = p;
       if (p >= CFG.limiarCerto) certos.push(f);
       else if (p >= CFG.limiarTalvez) talvez.push(f);
       else if (f.x) semRosto.push(f); // o reconhecimento não conseguiu ler algum rosto nessa foto
     }
-    // marca automaticamente as "com certeza" novas; mantém o que a pessoa já tinha escolhido
-    if (primeira) selecao.clear();
+    // marca automaticamente as "com certeza" novas; mantém o que a pessoa já tinha escolhido (inclusive no álbum)
     certos.forEach((f) => { if (!f.vista) selecao.add(f.id); f.vista = true; });
     talvez.forEach((f) => (f.vista = true));
   }
@@ -166,7 +186,7 @@
     atualizarRodape();
   }
 
-  $("#etapa-resultado").addEventListener("click", (ev) => {
+  document.querySelector("main").addEventListener("click", (ev) => {
     const foto = ev.target.closest(".mf-foto");
     if (foto) {
       if (ev.target.closest("[data-ampliar]")) return abrirFoto(foto.dataset.id);
@@ -174,13 +194,15 @@
     }
     if (ev.target.closest("[data-todas]")) certos.forEach((f) => alternar(f.id, true));
     if (ev.target.closest("[data-nenhuma]")) [...certos, ...talvez, ...semRosto].forEach((f) => alternar(f.id, false));
+    if (ev.target.closest("[data-album-todas]")) fotos.forEach((f) => alternar(f.id, true));
+    if (ev.target.closest("[data-album-nenhuma]")) fotos.forEach((f) => alternar(f.id, false));
   });
 
   function selecionadas() { return fotos.filter((f) => selecao.has(f.id)); }
 
   function atualizarRodape() {
     const sel = selecionadas();
-    $("#rodape").hidden = $("#etapa-resultado").hidden;
+    $("#rodape").hidden = $("#etapa-resultado").hidden && ($("#album").hidden || sel.length === 0);
     $("#n-sel").textContent = sel.length;
     const bytes = sel.reduce((s, f) => s + (f.t || 0), 0);
     $("#mb-sel").textContent = bytes ? "≈ " + LYRA.mb(bytes) + " em alta" : "";

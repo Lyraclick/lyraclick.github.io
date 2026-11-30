@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../estilo.css?v=20261129c">
-  <link rel="stylesheet" href="estilo.css?v=20261129c">
+  <link rel="stylesheet" href="../estilo.css?v=20261129d">
+  <link rel="stylesheet" href="estilo.css?v=20261129d">
 </head>
 <body>
   <header class="topo">
@@ -34,7 +34,7 @@
       <div class="mf-capa" id="ev-capa" hidden><img alt=""></div>
       <p class="sobre" id="ev-data"></p>
       <h1 id="ev-nome">Encontre suas fotos</h1>
-      <p class="intro"><span id="ev-total"></span> Tire uma selfie e a gente separa as fotos em que você aparece, prontas para salvar no celular.</p>
+      <p class="intro"><span id="ev-total"></span> Tire uma selfie e a gente separa as fotos em que você aparece, prontas para salvar no celular. Ou veja o álbum completo lá embaixo.</p>
 
       <div class="mf-acoes col">
         <label class="mf-botao" id="bt-selfie">
@@ -79,7 +79,7 @@
       <div class="mf-erro" id="res-erro" hidden></div>
       <div class="mf-lembrete">
         <span>💡</span>
-        <span><b>O reconhecimento nem sempre acha todas.</b> Confira as fotos marcadas, abra "Talvez seja você" e "Fotos sem rosto reconhecido" lá embaixo, ou veja todas no Drive.</span>
+        <span><b>O reconhecimento nem sempre acha todas.</b> Confira as fotos marcadas, abra "Talvez seja você" e "Fotos sem rosto reconhecido", e dê uma olhada no álbum completo lá embaixo.</span>
       </div>
 
       <div class="mf-resumo">
@@ -100,6 +100,16 @@
         <p class="mf-status">Nessas o reconhecimento não conseguiu ver os rostos (perfil, de costas, de longe ou paisagem). Dá uma olhada: você pode estar nelas.</p>
         <div class="mf-grade" id="grade-sem"></div>
       </details>
+    </section>
+
+    <!-- álbum completo: aparece junto com a selfie e com o resultado -->
+    <section class="mf-album" id="album" hidden>
+      <div class="mf-resumo">
+        <h2>Álbum completo <span class="mf-status" id="album-n"></span></h2>
+        <span class="mf-status"><button data-album-todas>Marcar todas</button> · <button data-album-nenhuma>Desmarcar</button></span>
+      </div>
+      <p class="mf-status">Toque numa foto para marcar e salvar. No ⤢ você vê ela maior.</p>
+      <div class="mf-grade" id="grade-album"></div>
 
       <div class="mf-insta">
         <span>📸</span>
@@ -140,8 +150,8 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@vladmandic/human@3.3.6/dist/human.js"></script>
-  <script src="config.js?v=20261129c"></script>
-  <script src="comum.js?v=20261129c"></script>
-  <script src="cliente.js?v=20261129c"></script>
+  <script src="config.js?v=20261129d"></script>
+  <script src="comum.js?v=20261129d"></script>
+  <script src="cliente.js?v=20261129d"></script>
 </body>
 </html>

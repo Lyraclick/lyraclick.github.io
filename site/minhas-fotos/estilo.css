@@ -108,6 +108,28 @@
 .mf-capa img { width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
 @media (max-width: 520px) { .mf-capa { aspect-ratio: 4/3; margin-left: calc(-1 * clamp(16px, 4vw, 40px)); margin-right: calc(-1 * clamp(16px, 4vw, 40px)); border-radius: 0; } }
 
+/* ---------- álbum completo (cliente) ---------- */
+.mf-album { margin-top: 40px; padding-top: 8px; border-top: 1px solid var(--linha); }
+.mf-album h2 .mf-status { font-family: var(--sans); font-size: .9rem; font-weight: 400; }
+.mf-album .mf-resumo .mf-status button { background: none; border: 0; color: var(--musgo); font: 600 .88rem var(--sans); cursor: pointer; padding: 4px; text-decoration: underline; }
+.mf-album > .mf-status { margin: -4px 0 12px; }
+.mf-album .mf-foto[aria-pressed="false"] img { opacity: 1; }
+.mf-album .mf-foto[aria-pressed="true"] { outline: 3px solid var(--musgo); outline-offset: -3px; }
+
+/* ---------- marcar pessoas (admin) ---------- */
+.mf-conferir .mf-botao { width: 100%; margin-top: 6px; min-height: 34px; padding: 6px 10px; font-size: .82rem; }
+.mf-chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 6px; min-height: 28px; }
+.mf-chips .mf-status { font-size: .75rem; }
+.mf-chip { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 2px solid var(--musgo); }
+.mf-quem-foto { width: 100%; max-height: 240px; object-fit: contain; border-radius: 12px; background: var(--papel-2); margin-top: 12px; }
+.mf-pessoas { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 10px; max-height: 40vh; overflow: auto; padding: 2px; }
+.mf-pessoa { display: flex; flex-direction: column; align-items: center; gap: 4px; border: 2px solid var(--linha); background: var(--cartao); color: var(--tinta); border-radius: 12px; padding: 8px 4px; cursor: pointer; font: 500 .8rem var(--sans); }
+.mf-pessoa img { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
+.mf-pessoa span { display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
+.mf-pessoa small { color: var(--tinta-2); font-size: .72rem; }
+.mf-pessoa[aria-pressed="true"] { border-color: var(--musgo); background: color-mix(in srgb, var(--musgo) 14%, var(--cartao)); }
+.mf-pessoa[aria-pressed="true"] img { outline: 3px solid var(--musgo); outline-offset: 1px; }
+
 /* ---------- lembretes para o cliente ---------- */
 .mf-lembrete { display: flex; gap: 10px; align-items: flex-start; background: var(--papel-2); border-radius: 12px; padding: 12px 14px; font-size: .88rem; color: var(--tinta-2); margin: 14px 0; }
 .mf-lembrete b { color: var(--tinta); }
