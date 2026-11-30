@@ -73,6 +73,13 @@ No GitHub Pages o mapa mostra as ruas (OpenStreetMap). Na página publicada no C
   ```
   e cole o resultado no `driveArquivos` da viagem. A pasta precisa estar como "Qualquer pessoa com o link".
 
+## Minhas fotos (freelas: o cliente acha as fotos dele por selfie)
+
+- Página do cliente: `site/minhas-fotos/index.html`. Cada freela tem um link `lyraclick.github.io/minhas-fotos/?e=<ID da pasta no Drive>`.
+- Página para preparar um álbum: `lyraclick.github.io/minhas-fotos/admin.html`.
+- A ponte do Drive (script do Google) e o passo a passo estão em `ferramentas/minhas-fotos/COMO-INSTALAR.md`.
+- Ajustes (link da ponte, rigor da busca, tamanho das partes ao salvar) ficam em `site/minhas-fotos/config.js`.
+
 ## Roteiro
 
 A aba Roteiro lê o arquivo `site/roteiro.js`: lugares perto de Bauru, os um pouco mais longe, o PETAR e o TOP 10. Para adicionar ou mudar um lugar, copie um bloco parecido e ajuste nome, cidade, km, coordenadas (lat e lng, do Google Maps), temas, situação e preço. A pesquisa completa, com todas as fontes, está em `roteiro/ideias-de-roteiro.md` (esse arquivo fica só no computador).

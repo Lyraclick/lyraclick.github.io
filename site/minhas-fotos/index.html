@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Encontre suas fotos · Lyra Click</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../estilo.css?v=20261129a">
+  <link rel="stylesheet" href="estilo.css?v=20261129a">
+</head>
+<body>
+  <header class="topo">
+    <a href="../" class="marca">Lyra Click <span>Fotografia</span></a>
+  </header>
+
+  <main class="mf">
+    <!-- carregando o evento -->
+    <section id="etapa-carregando">
+      <div class="mf-acoes" style="align-items:center"><div class="mf-girando"></div><span class="mf-status">Abrindo o álbum…</span></div>
+    </section>
+
+    <!-- erro ao abrir -->
+    <section id="etapa-erro" hidden>
+      <h1>Não deu para abrir o álbum</h1>
+      <div class="mf-erro" id="erro-texto"></div>
+      <p class="intro">Confira se o link está completo ou peça um novo para a Lyra Click.</p>
+    </section>
+
+    <!-- selfie -->
+    <section id="etapa-selfie" hidden>
+      <p class="sobre" id="ev-data"></p>
+      <h1 id="ev-nome">Encontre suas fotos</h1>
+      <p class="intro"><span id="ev-total"></span> Tire uma selfie e a gente separa as fotos em que você aparece, prontas para salvar no celular.</p>
+
+      <div class="mf-acoes col">
+        <label class="mf-botao" id="bt-selfie">
+          📷 Tirar selfie
+          <input type="file" accept="image/*" capture="user" hidden data-selfie>
+        </label>
+        <label class="mf-botao claro">
+          Escolher uma foto minha
+          <input type="file" accept="image/*" hidden data-selfie>
+        </label>
+      </div>
+
+      <div class="mf-aviso">
+        <span>🔒</span>
+        <span><b>Sua selfie não sai do seu celular.</b> A comparação é feita aqui mesmo, no seu aparelho, e nada é enviado nem guardado.</span>
+      </div>
+    </section>
+
+    <!-- procurando -->
+    <section id="etapa-busca" hidden>
+      <h1>Procurando você…</h1>
+      <div class="mf-barra"><i id="busca-barra"></i></div>
+      <p class="mf-status" id="busca-status">Preparando o reconhecimento…</p>
+    </section>
+
+    <!-- resultado -->
+    <section id="etapa-resultado" hidden>
+      <p class="sobre" id="res-evento"></p>
+      <h1 id="res-titulo"></h1>
+      <div class="mf-selfies" id="res-selfies"></div>
+      <div class="mf-acoes">
+        <label class="mf-botao claro pequeno">
+          + Outra selfie (acha mais fotos)
+          <input type="file" accept="image/*" capture="user" hidden data-selfie>
+        </label>
+        <a class="mf-botao claro pequeno" id="link-pasta" target="_blank" rel="noopener">Ver todas no Drive</a>
+      </div>
+      <div class="mf-erro" id="res-erro" hidden></div>
+
+      <div class="mf-resumo">
+        <h2>Fotos com você</h2>
+        <span class="mf-status"><button data-todas="certo">Marcar todas</button> · <button data-nenhuma>Desmarcar</button></span>
+      </div>
+      <div class="mf-grade" id="grade-certo"></div>
+      <p class="mf-vazio" id="vazio-certo" hidden>Não achamos você com certeza. Olhe as fotos parecidas abaixo ou tente outra selfie, de frente e com boa luz.</p>
+
+      <details class="mf-talvez" id="bloco-talvez">
+        <summary>Talvez seja você (<span id="n-talvez">0</span>)</summary>
+        <p class="mf-status">Toque para marcar as que forem suas.</p>
+        <div class="mf-grade" id="grade-talvez"></div>
+      </details>
+    </section>
+  </main>
+
+  <div class="mf-rodape" id="rodape" hidden>
+    <div class="conta"><b id="n-sel">0</b> selecionadas <small id="mb-sel"></small></div>
+    <button class="mf-botao" id="bt-salvar">Salvar na galeria</button>
+  </div>
+
+  <div class="mf-painel" id="painel" hidden>
+    <div class="mf-painel-corpo" role="dialog" aria-modal="true" aria-labelledby="painel-titulo">
+      <div class="mf-painel-cab">
+        <div>
+          <h2 id="painel-titulo">Salvar na galeria</h2>
+          <p class="mf-status" id="painel-dica"></p>
+        </div>
+        <button class="mf-fechar" id="painel-fechar" aria-label="Fechar">&times;</button>
+      </div>
+      <ul class="mf-lotes" id="lotes"></ul>
+      <div class="mf-erro" id="painel-erro" hidden></div>
+    </div>
+  </div>
+
+  <div class="mf-lb" id="lb" hidden>
+    <img alt="">
+    <div class="mf-lb-barra">
+      <span id="lb-nome"></span>
+      <span class="mf-acoes"><button id="lb-sel"></button><button id="lb-fechar">Fechar</button></span>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@vladmandic/human@3.3.6/dist/human.js"></script>
+  <script src="config.js?v=20261129a"></script>
+  <script src="comum.js?v=20261129a"></script>
+  <script src="cliente.js?v=20261129a"></script>
+</body>
+</html>

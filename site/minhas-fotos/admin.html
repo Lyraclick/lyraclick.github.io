@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Preparar álbum · Lyra Click</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../estilo.css?v=20261129a">
+  <link rel="stylesheet" href="estilo.css?v=20261129a">
+</head>
+<body>
+  <header class="topo">
+    <a href="../" class="marca">Lyra Click <span>Preparar álbum</span></a>
+  </header>
+
+  <main class="mf">
+    <p class="sobre">Só para a Lyra Click</p>
+    <h1>Preparar álbum de freela</h1>
+    <p class="intro">Gera o arquivo que deixa os clientes acharem as próprias fotos por selfie. As fotos são analisadas aqui no seu computador; nada é enviado.</p>
+
+    <div class="mf-erro" id="sem-ponte" hidden>
+      A ponte do Drive ainda não está configurada. Siga <b>ferramentas/minhas-fotos/COMO-INSTALAR.md</b> e cole o link em <b>site/minhas-fotos/config.js</b>.
+    </div>
+
+    <!-- 1. pasta do Drive -->
+    <section class="mf-caixa" id="passo1">
+      <h2><span class="mf-passo">1</span>Pasta do freela no Drive</h2>
+      <p class="mf-status">A pasta precisa estar dentro da pasta principal da Lyra Click e compartilhada como "Qualquer pessoa com o link".</p>
+      <label class="mf-campo"><span>Link da pasta</span><input type="url" id="link" placeholder="https://drive.google.com/drive/folders/…" autocomplete="off"></label>
+      <button class="mf-botao" id="bt-ler">Ler pasta</button>
+      <div id="res1"></div>
+    </section>
+
+    <!-- 2. fotos no computador -->
+    <section class="mf-caixa travada" id="passo2">
+      <h2><span class="mf-passo">2</span>As mesmas fotos, no seu computador</h2>
+      <p class="mf-status">Escolha a pasta com as fotos que você subiu. A gente liga cada uma à do Drive pelo nome do arquivo.</p>
+      <div class="mf-acoes">
+        <label class="mf-botao claro">Escolher pasta<input type="file" id="arq-pasta" webkitdirectory multiple hidden></label>
+        <label class="mf-botao claro">Escolher fotos<input type="file" id="arq-fotos" accept="image/*" multiple hidden></label>
+      </div>
+      <div id="res2"></div>
+    </section>
+
+    <!-- 3. analisar -->
+    <section class="mf-caixa travada" id="passo3">
+      <h2><span class="mf-passo">3</span>Achar os rostos</h2>
+      <label class="mf-campo"><span>Nome do evento (aparece para o cliente)</span><input type="text" id="evento" placeholder="Casamento Ana e Leo"></label>
+      <label class="mf-campo" style="max-width:220px"><span>Data</span><input type="date" id="data"></label>
+      <div class="mf-acoes"><button class="mf-botao" id="bt-analisar">Analisar fotos</button><button class="mf-botao claro" id="bt-parar" hidden>Parar</button></div>
+      <div id="progresso" hidden>
+        <div class="mf-barra"><i id="barra"></i></div>
+        <p class="mf-status" id="status"></p>
+      </div>
+      <div class="mf-numeros" id="numeros" hidden></div>
+    </section>
+
+    <!-- 4. publicar -->
+    <section class="mf-caixa travada" id="passo4">
+      <h2><span class="mf-passo">4</span>Colocar no Drive e mandar o link</h2>
+      <ol class="mf-status" style="padding-left:20px">
+        <li>Baixe o arquivo <b>lyra-indice.json</b>.</li>
+        <li>Arraste ele para dentro da <b>mesma pasta</b> do freela no Drive (se já tiver um antigo, substitua).</li>
+        <li>Clique em <b>Testar</b>. Se der certo, é só mandar o link para os clientes.</li>
+      </ol>
+      <div class="mf-acoes"><button class="mf-botao" id="bt-baixar">Baixar lyra-indice.json</button><button class="mf-botao claro" id="bt-testar">Testar</button></div>
+      <div id="res4"></div>
+      <div class="mf-link" style="margin-top:14px">
+        <code id="link-cliente"></code>
+        <button class="mf-botao claro pequeno" id="bt-copiar">Copiar</button>
+        <a class="mf-botao claro pequeno" id="bt-whats" target="_blank" rel="noopener">WhatsApp</a>
+        <a class="mf-botao claro pequeno" id="bt-abrir" target="_blank" rel="noopener">Abrir</a>
+      </div>
+      <p class="mf-status" style="margin-top:14px">Para tirar o álbum do ar, apague o lyra-indice.json da pasta no Drive. A busca por selfie para de funcionar na hora; as fotos continuam lá.</p>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@vladmandic/human@3.3.6/dist/human.js"></script>
+  <script src="config.js?v=20261129a"></script>
+  <script src="comum.js?v=20261129a"></script>
+  <script src="admin.js?v=20261129a"></script>
+</body>
+</html>
