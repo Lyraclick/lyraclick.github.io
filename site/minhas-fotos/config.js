@@ -12,6 +12,10 @@ window.LYRA_CONFIG = {
   limiarCerto: 0.47,
   limiarTalvez: 0.40,
 
+  // Para separar as "pessoas" no admin (Quem está?): um rosto só entra numa pessoa se tiver
+  // pelo menos essa semelhança com todos os rostos dela. Maior = grupos menores e mais certos.
+  limiarGrupo: 0.5,
+
   // Qualidade mínima do rosto (0 a 1) para entrar na busca. Abaixo disso a comparação não é confiável.
   qualidadeMin: 0.7,
 

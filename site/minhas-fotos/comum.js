@@ -42,7 +42,8 @@ window.LYRA = (() => {
       modelos = (async () => {
         if (!window.Human) throw new Error("A biblioteca de reconhecimento não carregou. Confira a internet.");
         human = new Human.Human({
-          modelBasePath: CFG.modelos, debug: false, cacheSensitivity: 0,
+          // WebGL de propósito: com WebGPU (o padrão em alguns navegadores) a análise travava
+          backend: "webgl", modelBasePath: CFG.modelos, debug: false, cacheSensitivity: 0,
           face: {
             enabled: true,
             detector: { rotation: true, maxDetected: 60, minConfidence: 0.35, return: false },
@@ -53,7 +54,7 @@ window.LYRA = (() => {
           gesture: { enabled: false }, segmentation: { enabled: false },
         });
         await human.load();
-        await human.warmup();
+        // sem human.warmup(): ele espera quadros da tela e podia travar com a aba em segundo plano
       })();
       modelos.catch(() => { modelos = null; });
     }

@@ -135,6 +135,8 @@
 .mf-pessoas { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 10px; max-height: 40vh; overflow: auto; padding: 2px; }
 .mf-pessoa { display: flex; flex-direction: column; align-items: center; gap: 4px; border: 2px solid var(--linha); background: var(--cartao); color: var(--tinta); border-radius: 12px; padding: 8px 4px; cursor: pointer; font: 500 .8rem var(--sans); }
 .mf-pessoa img { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
+.mf-pessoa .mf-pessoa-mais { flex-direction: row; gap: 2px; }
+.mf-pessoa .mf-pessoa-mais img { width: 24px; height: 24px; outline: none !important; }
 .mf-pessoa span { display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
 .mf-pessoa small { color: var(--tinta-2); font-size: .72rem; }
 .mf-pessoa[aria-pressed="true"] { border-color: var(--musgo); background: color-mix(in srgb, var(--musgo) 14%, var(--cartao)); }

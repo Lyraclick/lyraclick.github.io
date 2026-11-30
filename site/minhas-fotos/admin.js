@@ -210,27 +210,26 @@
     return c.toDataURL("image/jpeg", 0.7);
   }
 
-  // Junta rostos parecidos: cada rosto entra no grupo cuja "média" mais se parece com ele,
-  // se passar do limiarCerto; senão começa um grupo novo. A mesma pessoa pode virar 2 grupos
-  // (ângulos muito diferentes); aí é só marcar os dois.
+  // Junta rostos parecidos em "pessoas". Regra rígida: um rosto só entra num grupo se parecer
+  // com TODOS os rostos que já estão nele, e nunca junta dois rostos da mesma foto (são pessoas
+  // diferentes). Comparar com a "média" do grupo juntava quase todo mundo numa pessoa só,
+  // principalmente crianças e bebês. A mesma pessoa pode virar 2 grupos; aí é só marcar os dois.
   function agruparPessoas(rostos) {
     const grupos = [];
     const ordem = [...rostos].sort((a, b) => b.nota - a.nota); // os rostos mais nítidos primeiro
     for (const r of ordem) {
       let melhor = null, nota = 0;
       for (const g of grupos) {
-        const s = LYRA.parecido(g.media, r.desc);
-        if (s > nota) { nota = s; melhor = g; }
+        if (g.fotos.has(r.fi)) continue;
+        let pior = 1;
+        for (const m of g.membros) { pior = Math.min(pior, LYRA.parecido(m.desc, r.desc)); if (pior < CFG.limiarGrupo) break; }
+        if (pior > nota) { nota = pior; melhor = g; }
       }
-      if (melhor && nota >= CFG.limiarCerto) {
-        const n = melhor.membros.length;
-        melhor.media = melhor.media.map((v, i) => (v * n + r.desc[i]) / (n + 1));
-        melhor.membros.push(r);
-      } else grupos.push({ media: [...r.desc], membros: [r] });
+      if (melhor && nota >= CFG.limiarGrupo) { melhor.membros.push(r); melhor.fotos.add(r.fi); }
+      else grupos.push({ membros: [r], fotos: new Set([r.fi]) });
     }
-    const fotosDe = (g) => new Set(g.membros.map((m) => m.fi)).size;
-    grupos.sort((a, b) => fotosDe(b) - fotosDe(a));
-    return grupos.map((g, i) => ({ i, membros: g.membros, fotos: fotosDe(g), mini: g.membros[0].mini }));
+    grupos.sort((a, b) => b.fotos.size - a.fotos.size);
+    return grupos.map((g, i) => ({ i, membros: g.membros, fotos: g.fotos.size, mini: g.membros[0].mini, minis: g.membros.slice(0, 4).map((m) => m.mini) }));
   }
 
   function marcadas(fi) { return indice.fotos[fi].m || []; }
@@ -286,7 +285,8 @@
     const m = new Set(marcadas(fi));
     p.querySelector(".mf-pessoas").innerHTML = pessoas.length
       ? pessoas.map((pe) => `<button type="button" class="mf-pessoa" data-pessoa="${pe.i}" aria-pressed="${m.has(pe.i)}">
-          <img src="${pe.mini}" alt=""><span>Pessoa ${pe.i + 1}<small>${pe.fotos} foto${pe.fotos > 1 ? "s" : ""}</small></span></button>`).join("")
+          <img src="${pe.mini}" alt="">${pe.minis.length > 1 ? `<span class="mf-pessoa-mais">${pe.minis.slice(1).map((m) => `<img src="${m}" alt="">`).join("")}</span>` : ""}
+          <span>Pessoa ${pe.i + 1}<small>${pe.fotos} foto${pe.fotos > 1 ? "s" : ""}</small></span></button>`).join("")
       : `<p class="mf-status">Nenhum rosto foi reconhecido neste álbum, então não há pessoas para escolher.</p>`;
     p.hidden = false;
   }
