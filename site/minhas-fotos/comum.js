@@ -29,6 +29,10 @@ window.LYRA = (() => {
 
   const miniatura = (id, lado = 480) => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${lado}`;
   const miniatura2 = (id, lado = 480) => `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w${lado}`;
+  // arquivo original, do jeito que foi enviado ao Drive (pasta precisa estar "qualquer pessoa com o link")
+  const linkOriginal = (id) => `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download`;
+  // cópia do Google no tamanho cheio (mesma resolução, um pouco mais comprimida): plano B
+  const linkCheio = (id) => `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=s0`;
   const linkDrive = (id) => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
 
   // ---------- reconhecimento facial (biblioteca Human, licença MIT) ----------
@@ -106,7 +110,7 @@ window.LYRA = (() => {
 
   const mb = (bytes) => (bytes / 1048576).toLocaleString("pt-BR", { maximumFractionDigits: bytes < 10485760 ? 1 : 0 }) + " MB";
 
-  return { CFG, NOME_INDICE, api, idDaPasta, miniatura, miniatura2, linkDrive, carregarModelos, imagemReduzida, rostos, descParaTexto, textoParaDesc, parecido, base64ParaBlob, mb };
+  return { CFG, NOME_INDICE, api, idDaPasta, miniatura, miniatura2, linkOriginal, linkCheio, linkDrive, carregarModelos, imagemReduzida, rostos, descParaTexto, textoParaDesc, parecido, base64ParaBlob, mb };
 })();
 
 // Miniatura do Drive com plano B (outro endereço do Google) se a primeira falhar.

@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../estilo.css?v=20261129d">
-  <link rel="stylesheet" href="estilo.css?v=20261129d">
+  <link rel="stylesheet" href="../estilo.css?v=20261129f">
+  <link rel="stylesheet" href="estilo.css?v=20261129f">
 </head>
 <body>
   <header class="topo">
@@ -24,6 +24,19 @@
     <div class="mf-erro" id="sem-ponte" hidden>
       A ponte do Drive ainda não está configurada. Siga <b>ferramentas/minhas-fotos/COMO-INSTALAR.md</b> e cole o link em <b>site/minhas-fotos/config.js</b>.
     </div>
+
+    <!-- lista de álbuns prontos -->
+    <section class="mf-caixa" id="albuns">
+      <h2>Seus álbuns</h2>
+      <p class="mf-status">Cada álbum tem a própria página. Aqui ficam todos os que já estão no ar, com o link de cada um.</p>
+      <form class="mf-acoes" id="form-albuns" style="align-items:flex-end">
+        <label class="mf-campo" style="margin:0;flex:1;min-width:200px"><span>Senha da lista</span><input type="password" id="chave" autocomplete="current-password"></label>
+        <button class="mf-botao" type="submit">Ver álbuns</button>
+      </form>
+      <div id="lista-albuns"></div>
+    </section>
+
+    <h2 style="margin:30px 0 14px">Preparar um álbum novo</h2>
 
     <!-- 1. pasta do Drive -->
     <section class="mf-caixa" id="passo1">
@@ -86,8 +99,8 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@vladmandic/human@3.3.6/dist/human.js"></script>
-  <script src="config.js?v=20261129d"></script>
-  <script src="comum.js?v=20261129d"></script>
-  <script src="admin.js?v=20261129d"></script>
+  <script src="config.js?v=20261129f"></script>
+  <script src="comum.js?v=20261129f"></script>
+  <script src="admin.js?v=20261129f"></script>
 </body>
 </html>

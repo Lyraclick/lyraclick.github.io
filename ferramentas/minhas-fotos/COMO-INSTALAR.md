@@ -62,6 +62,18 @@ git push
 Use **Implantar › Gerenciar implantações › lápis › Versão: Nova versão › Implantar**.
 Assim a URL continua a mesma. ("Nova implantação" cria uma URL nova, que teria que ir de novo para o config.js.)
 
+## Atualizar para a versão 2 (lista "Seus álbuns")
+
+1. Em https://script.google.com, abra o projeto `Lyra Click - Minhas fotos`.
+2. Copie o ID que está em `const PASTA_RAIZ = '...'` (para não perder).
+3. Apague tudo do `Codigo.gs` e cole o conteúdo novo de `ferramentas/minhas-fotos/Codigo.gs`.
+4. Cole de volta o seu ID em `PASTA_RAIZ`.
+5. Em `const SENHA_ADMIN = '...'`, troque o texto por uma senha sua (uma frase longa é melhor).
+6. Salve e publique como no passo acima (**Gerenciar implantações › lápis › Nova versão › Implantar**).
+7. Abra a URL `/exec`: deve aparecer `"versao":2` e `"senhaConfigurada":true`.
+
+Na página de admin, em **Seus álbuns**, digite essa senha e clique em **Ver álbuns**. Ela fica guardada só naquele computador.
+
 ---
 
 # Como usar em cada freela

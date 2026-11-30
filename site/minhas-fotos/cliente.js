@@ -244,11 +244,12 @@
       atual.fotos.push(f);
       atual.bytes += t;
     }
-    $("#painel-dica").textContent = modoGaleria
+    const demora = "As fotos vêm em alta resolução, direto do Drive, então pode demorar um pouco (mais ainda no 4G). Deixe esta tela aberta.";
+    $("#painel-dica").textContent = (modoGaleria
       ? lotes.length > 1
-        ? `Separamos em ${lotes.length} partes para o celular não travar. Em cada uma, toque em "Salvar" e depois em "Salvar imagens".`
-        : 'Quando ficar pronto, toque em "Salvar" e depois em "Salvar imagens".'
-      : "As fotos vêm em alta resolução, direto do Drive.";
+        ? `Separamos em ${lotes.length} partes para o celular não travar. Em cada uma, toque em "Salvar" e depois em "Salvar imagens". `
+        : 'Quando ficar pronto, toque em "Salvar" e depois em "Salvar imagens". '
+      : "") + demora;
     $("#painel-erro").hidden = true;
     desenharLotes();
     $("#painel").hidden = false;
@@ -271,7 +272,7 @@
         let lado = "", extra = "";
         if (l.estado === "espera") extra = `<small>${info} · na fila</small>`;
         if (l.estado === "baixando") {
-          extra = `<small>Preparando ${l.feitos} de ${l.fotos.length}…</small><div class="mf-barra"><i style="width:${(100 * l.feitos) / l.fotos.length}%"></i></div>`;
+          extra = `<small>Preparando ${l.feitos} de ${l.fotos.length}… (fotos em alta, pode levar um tempinho)</small><div class="mf-barra"><i style="width:${(100 * l.feitos) / l.fotos.length}%"></i></div>`;
           lado = `<div class="mf-girando"></div>`;
         }
         if (l.estado === "pronto") {
@@ -313,15 +314,40 @@
     baixarLote(i + 1);
   }
 
-  async function baixarFoto(f, tentativa = 0) {
-    try {
-      const r = await LYRA.api("foto", { id: f.id });
-      const tipo = r.tipo || "image/jpeg";
-      return new File([LYRA.base64ParaBlob(r.b64, tipo)], r.nome || f.n, { type: tipo });
-    } catch (e) {
-      if (tentativa < 2) { await new Promise((ok) => setTimeout(ok, 800 * (tentativa + 1))); return baixarFoto(f, tentativa + 1); }
-      throw e;
+  // 1º: baixa o arquivo original direto do Drive (rápido, sem passar pelo script).
+  // 2º (se falhar): pede à ponte do Drive. Cada tentativa tem tempo máximo, para não girar para sempre.
+  async function baixarFoto(f) {
+    // a) arquivo original; b) cópia do Google no tamanho cheio (mesma resolução, um pouco mais comprimida)
+    for (const url of [LYRA.linkOriginal(f.id), LYRA.linkCheio(f.id)]) {
+      try { return await baixarDireto(f, url); }
+      catch (e) { console.warn("Download falhou:", f.n, url, e.message); }
     }
+    // c) último recurso: a ponte do Drive (mais lenta)
+    const r = await comTempo(LYRA.api("foto", { id: f.id }), 120000);
+    const tipo = r.tipo || "image/jpeg";
+    return new File([LYRA.base64ParaBlob(r.b64, tipo)], r.nome || f.n, { type: tipo });
+  }
+
+  async function baixarDireto(f, url) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 120000);
+    try {
+      const r = await fetch(url, { signal: ctl.signal });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const blob = await r.blob();
+      // o Drive devolve uma página (HTML) quando não deixa baixar direto
+      if (/text\/html/i.test(blob.type) || blob.size < 1000) throw new Error("O Drive não entregou a foto");
+      const tipo = /^image\//.test(blob.type) ? blob.type : tipoPeloNome(f.n);
+      return new File([blob], f.n, { type: tipo });
+    } finally {
+      clearTimeout(t);
+    }
+  }
+
+  const tipoPeloNome = (n) => (/\.png$/i.test(n) ? "image/png" : /\.webp$/i.test(n) ? "image/webp" : /\.hei[cf]$/i.test(n) ? "image/heic" : "image/jpeg");
+
+  function comTempo(promessa, ms) {
+    return Promise.race([promessa, new Promise((_, nao) => setTimeout(() => nao(new Error("O Drive demorou demais")), ms))]);
   }
 
   $("#lotes").addEventListener("click", async (ev) => {
@@ -373,6 +399,6 @@
     else if (!$("#painel").hidden) fecharPainel();
   });
 
-  window.LYRA_CLIENTE = { receberSelfie, estado: () => ({ certos, talvez, semRosto, selecao, selfies }) };
+  window.LYRA_CLIENTE = { receberSelfie, baixarFoto, estado: () => ({ certos, talvez, semRosto, selecao, selfies }) };
   abrir();
 })();

@@ -333,16 +333,72 @@
   }
 
   // ---------- 4. publicar ----------
-  function linkCliente() {
-    return new URL("./?e=" + encodeURIComponent(pasta), location.href).href;
+  function linkCliente(id = pasta) {
+    return new URL("./?e=" + encodeURIComponent(id), location.href).href;
+  }
+  function linkWhats(evento, url) {
+    const msg = `Oi! As fotos de ${evento} estão prontas 📸\n\nAbra o link, tire uma selfie e salve as suas fotos direto no celular: ${url}\n\nO reconhecimento facial nem sempre acha todas, então dá uma olhada também no álbum completo, logo abaixo na mesma página.\n\nSe postar, marca a @lyraclick 💚`;
+    return "https://wa.me/?text=" + encodeURIComponent(msg);
   }
   function prepararLink() {
     const url = linkCliente();
     $("#link-cliente").textContent = url;
     $("#bt-abrir").href = url;
-    const msg = `Oi! As fotos de ${indice.evento} estão prontas 📸\n\nAbra o link, tire uma selfie e salve as suas fotos direto no celular: ${url}\n\nO reconhecimento facial nem sempre acha todas, então dá uma olhada também em "Ver todas no Drive".\n\nSe postar, marca a @lyraclick 💚`;
-    $("#bt-whats").href = "https://wa.me/?text=" + encodeURIComponent(msg);
+    $("#bt-whats").href = linkWhats(indice.evento, url);
   }
+
+  // ---------- seus álbuns ----------
+  const CHAVE_LOCAL = "lyra-admin-chave";
+  try { $("#chave").value = localStorage.getItem(CHAVE_LOCAL) || ""; } catch {}
+
+  $("#form-albuns").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const chave = $("#chave").value, lista = $("#lista-albuns");
+    lista.innerHTML = `<p class="mf-status">Procurando os álbuns no Drive…</p>`;
+    let r;
+    try { r = await LYRA.api("albuns", { chave }); }
+    catch (err) {
+      const velha = /acao|desconhecida/i.test(err.message) || /Unexpected|inesperado/i.test(err.message);
+      lista.innerHTML = `<div class="mf-erro">${esc(err.message)}${velha ? "<br>A ponte do Drive parece ser a versão antiga: atualize o script (veja o COMO-INSTALAR.md)." : ""}</div>`;
+      return;
+    }
+    try { localStorage.setItem(CHAVE_LOCAL, chave); } catch {}
+    if (!r.albuns || !r.albuns.length) {
+      lista.innerHTML = `<p class="mf-status">Nenhum álbum pronto ainda. Prepare um aqui embaixo.</p>`;
+      return;
+    }
+    lista.innerHTML = `<ul class="mf-albuns">${r.albuns.map((a) => {
+      const url = linkCliente(a.pasta);
+      const data = a.data ? new Date(a.data + "T12:00").toLocaleDateString("pt-BR", { day: "numeric", month: "short", year: "numeric" }) : "";
+      const capa = a.capa
+        ? `<img src="${LYRA.miniatura(a.capa, 240)}" data-id="${esc(a.capa)}" data-lado="240" onerror="lyraMiniaturaFalhou(this)" alt="">`
+        : `<div class="sem-capa"></div>`;
+      return `<li class="mf-album-item">${capa}<div>
+        <h3>${esc(a.evento)}</h3>
+        <p class="mf-status">${[data, a.fotos + " fotos"].filter(Boolean).join(" · ")}</p>
+        <div class="mf-acoes">
+          <button type="button" class="mf-botao claro" data-copiar="${esc(url)}">Copiar link</button>
+          <a class="mf-botao claro" href="${esc(linkWhats(a.evento, url))}" target="_blank" rel="noopener">WhatsApp</a>
+          <a class="mf-botao claro" href="${esc(url)}" target="_blank" rel="noopener">Abrir</a>
+          <button type="button" class="mf-botao claro" data-refazer="${esc(a.pasta)}">Refazer</button>
+        </div></div></li>`;
+    }).join("")}</ul>`;
+  });
+
+  $("#lista-albuns").addEventListener("click", async (e) => {
+    const c = e.target.closest("[data-copiar]");
+    if (c) {
+      try { await navigator.clipboard.writeText(c.dataset.copiar); c.textContent = "Copiado ✓"; }
+      catch { c.textContent = "Copie à mão"; }
+      setTimeout(() => (c.textContent = "Copiar link"), 2000);
+    }
+    const r = e.target.closest("[data-refazer]");
+    if (r) {
+      $("#link").value = "https://drive.google.com/drive/folders/" + r.dataset.refazer;
+      $("#passo1").scrollIntoView({ behavior: "smooth" });
+      $("#bt-ler").click();
+    }
+  });
 
   $("#bt-baixar").onclick = () => {
     const blob = new Blob([JSON.stringify(indice)], { type: "application/json" });
