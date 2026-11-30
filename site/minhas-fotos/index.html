@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../estilo.css?v=20261129a">
-  <link rel="stylesheet" href="estilo.css?v=20261129a">
+  <link rel="stylesheet" href="../estilo.css?v=20261129b">
+  <link rel="stylesheet" href="estilo.css?v=20261129b">
 </head>
 <body>
   <header class="topo">
@@ -50,6 +50,10 @@
         <span>🔒</span>
         <span><b>Sua selfie não sai do seu celular.</b> A comparação é feita aqui mesmo, no seu aparelho, e nada é enviado nem guardado.</span>
       </div>
+      <div class="mf-aviso">
+        <span>💡</span>
+        <span><b>O reconhecimento facial nem sempre acerta.</b> Foto de perfil, de longe ou com o rosto coberto pode ficar de fora, e às vezes aparece alguém parecido. Por isso você confere tudo antes de salvar.</span>
+      </div>
     </section>
 
     <!-- procurando -->
@@ -72,6 +76,10 @@
         <a class="mf-botao claro pequeno" id="link-pasta" target="_blank" rel="noopener">Ver todas no Drive</a>
       </div>
       <div class="mf-erro" id="res-erro" hidden></div>
+      <div class="mf-lembrete">
+        <span>💡</span>
+        <span><b>O reconhecimento nem sempre acha todas.</b> Confira as fotos marcadas, abra "Talvez seja você" e "Fotos sem rosto reconhecido" lá embaixo, ou veja todas no Drive.</span>
+      </div>
 
       <div class="mf-resumo">
         <h2>Fotos com você</h2>
@@ -85,6 +93,17 @@
         <p class="mf-status">Toque para marcar as que forem suas.</p>
         <div class="mf-grade" id="grade-talvez"></div>
       </details>
+
+      <details class="mf-talvez" id="bloco-sem">
+        <summary>Fotos sem rosto reconhecido (<span id="n-sem">0</span>)</summary>
+        <p class="mf-status">Nessas o reconhecimento não conseguiu ver os rostos (perfil, de costas, de longe ou paisagem). Dá uma olhada: você pode estar nelas.</p>
+        <div class="mf-grade" id="grade-sem"></div>
+      </details>
+
+      <div class="mf-insta">
+        <span>📸</span>
+        <span>Postou alguma? Marca a <a href="https://www.instagram.com/lyraclick/" target="_blank" rel="noopener">@lyraclick</a>, a gente adora ver!</span>
+      </div>
     </section>
   </main>
 
@@ -104,6 +123,10 @@
       </div>
       <ul class="mf-lotes" id="lotes"></ul>
       <div class="mf-erro" id="painel-erro" hidden></div>
+      <div class="mf-insta">
+        <span>📸</span>
+        <span>Vai postar? Marca a <a href="https://www.instagram.com/lyraclick/" target="_blank" rel="noopener">@lyraclick</a> na foto!</span>
+      </div>
     </div>
   </div>
 
@@ -116,8 +139,8 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@vladmandic/human@3.3.6/dist/human.js"></script>
-  <script src="config.js?v=20261129a"></script>
-  <script src="comum.js?v=20261129a"></script>
-  <script src="cliente.js?v=20261129a"></script>
+  <script src="config.js?v=20261129b"></script>
+  <script src="comum.js?v=20261129b"></script>
+  <script src="cliente.js?v=20261129b"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 // Depois de instalar a ponte do Drive (ferramentas/minhas-fotos/COMO-INSTALAR.md),
 // cole o link do App da Web em "ponte". Ele termina em /exec.
 window.LYRA_CONFIG = {
-  ponte: "",
+  ponte: "https://script.google.com/macros/s/AKfycbzxdcdbkx0BYw5hBik5BUYIXDpiNRpOKSdD7Fh8OwaHjh_z2dB27EzuhNJ4tPv-GHQ8/exec",
 
   // Reconhecimento facial (roda no aparelho de quem usa, nada é enviado).
   modelos: "https://cdn.jsdelivr.net/npm/@vladmandic/human@3.3.6/models/",

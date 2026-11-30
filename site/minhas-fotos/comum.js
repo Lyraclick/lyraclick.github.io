@@ -70,13 +70,16 @@ window.LYRA = (() => {
 
   // Acha os rostos e a "assinatura" de cada um. caixa = [x, y, largura, altura] de 0 a 1.
   // Rostos meio escondidos, de perfil ou borrados geram assinaturas "vazias" que se parecem com
-  // tudo; por isso só ficam os de qualidade >= CFG.qualidadeMin.
+  // tudo; por isso só são "bons" (usados na busca) os de qualidade >= CFG.qualidadeMin.
+  // Os outros voltam com bom: false, para a Lyra Click poder conferir essas fotos.
   async function rostos(canvas) {
     const r = await human.detect(canvas);
     const r3 = (x) => Math.round(x * 1000) / 1000;
-    return r.face
-      .filter((f) => f.embedding && f.embedding.length && (f.faceScore ?? f.score) >= CFG.qualidadeMin)
-      .map((f) => ({ caixa: f.boxRaw.map(r3), desc: Array.from(f.embedding), nota: f.faceScore ?? f.score }));
+    return r.face.map((f) => {
+      const nota = f.faceScore ?? f.score;
+      const temDesc = !!(f.embedding && f.embedding.length);
+      return { caixa: f.boxRaw.map(r3), desc: temDesc ? Array.from(f.embedding) : null, nota, bom: temDesc && nota >= CFG.qualidadeMin };
+    });
   }
 
   // A assinatura (1024 números >= 0) vira 1 byte por número, para o índice ficar leve.

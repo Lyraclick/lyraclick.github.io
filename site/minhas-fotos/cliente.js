@@ -9,7 +9,7 @@
   let indice = null;          // conteúdo do lyra-indice.json
   let fotos = [];             // [{n, id, t, rostos: [Float32Array]}]
   const selfies = [];         // [{desc, mini}]
-  let certos = [], talvez = [];
+  let certos = [], talvez = [], semRosto = [];
   const selecao = new Set();  // ids marcados
   const porId = new Map();
 
@@ -32,7 +32,7 @@
     try {
       indice = (await LYRA.api("indice", { pasta })).indice;
     } catch (e) { return erroFatal(e.message); }
-    fotos = (indice.fotos || []).map((f) => ({ n: f.n, id: f.id, t: f.t || 0, rostos: (f.r || []).map((r) => LYRA.textoParaDesc(r)) }));
+    fotos = (indice.fotos || []).map((f) => ({ n: f.n, id: f.id, t: f.t || 0, x: f.x || (f.r && f.r.length ? "" : "sem"), rostos: (f.r || []).map((r) => LYRA.textoParaDesc(r)) }));
     fotos.sort((a, b) => a.n.localeCompare(b.n, "pt-BR", { numeric: true }));
     fotos.forEach((f) => porId.set(f.id, f));
 
@@ -67,7 +67,7 @@
       barra.style.width = "55%";
       status.textContent = "Lendo o seu rosto…";
       const canvas = await LYRA.imagemReduzida(arq, 1000);
-      const achados = await LYRA.rostos(canvas);
+      const achados = (await LYRA.rostos(canvas)).filter((x) => x.bom);
       if (!achados.length) throw new Error("Não deu para ver bem o seu rosto nessa foto. Tente de novo: de frente, sem boné ou óculos escuros e com boa luz.");
       // o maior rosto é o da pessoa
       const r = achados.reduce((a, b) => (b.caixa[2] * b.caixa[3] > a.caixa[2] * a.caixa[3] ? b : a));
@@ -102,13 +102,14 @@
   }
 
   function comparar(primeira) {
-    certos = []; talvez = [];
+    certos = []; talvez = []; semRosto = [];
     for (const f of fotos) {
       let p = 0;
       for (const rosto of f.rostos) for (const s of selfies) p = Math.max(p, LYRA.parecido(rosto, s.desc));
       f.p = p;
       if (p >= CFG.limiarCerto) certos.push(f);
       else if (p >= CFG.limiarTalvez) talvez.push(f);
+      else if (f.x) semRosto.push(f); // o reconhecimento não conseguiu ler algum rosto nessa foto
     }
     // marca automaticamente as "com certeza" novas; mantém o que a pessoa já tinha escolhido
     if (primeira) selecao.clear();
@@ -129,6 +130,9 @@
     $("#n-talvez").textContent = talvez.length;
     $("#bloco-talvez").hidden = talvez.length === 0;
     if (!certos.length && talvez.length) $("#bloco-talvez").open = true;
+    desenharGrade($("#grade-sem"), semRosto);
+    $("#n-sem").textContent = semRosto.length;
+    $("#bloco-sem").hidden = semRosto.length === 0;
     mostrar("resultado");
     atualizarRodape();
   }
@@ -161,7 +165,7 @@
       return alternar(foto.dataset.id);
     }
     if (ev.target.closest("[data-todas]")) certos.forEach((f) => alternar(f.id, true));
-    if (ev.target.closest("[data-nenhuma]")) [...certos, ...talvez].forEach((f) => alternar(f.id, false));
+    if (ev.target.closest("[data-nenhuma]")) [...certos, ...talvez, ...semRosto].forEach((f) => alternar(f.id, false));
   });
 
   function selecionadas() { return fotos.filter((f) => selecao.has(f.id)); }
@@ -339,6 +343,6 @@
     else if (!$("#painel").hidden) fecharPainel();
   });
 
-  window.LYRA_CLIENTE = { receberSelfie, estado: () => ({ certos, talvez, selecao, selfies }) };
+  window.LYRA_CLIENTE = { receberSelfie, estado: () => ({ certos, talvez, semRosto, selecao, selfies }) };
   abrir();
 })();

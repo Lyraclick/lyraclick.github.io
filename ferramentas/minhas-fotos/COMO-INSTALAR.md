@@ -84,6 +84,7 @@ O cliente abre o link no celular, tira uma selfie, confere as fotos e toca em **
 - O `lyra-indice.json` guarda uma "assinatura" numérica de cada rosto, não as fotos. Mesmo assim, pela LGPD
   isso conta como dado biométrico. Avise no contrato ou no evento que as fotos poderão ser buscadas por selfie
   e tire o arquivo do Drive depois de uns 30 a 60 dias.
+- **Fotos para conferir:** depois da análise, a página de admin mostra as fotos sem rosto encontrado e as com rosto duvidoso (marcado em laranja). Essas o cliente provavelmente não acha pela selfie; mande à mão para quem aparece nelas.
 - **Precisão:** funciona bem com selfie de frente e boa luz. Pode confundir pessoas muito parecidas e
   deixar passar fotos de perfil, de costas ou com o rosto pequeno no fundo. Por isso o cliente vê as fotos e
   desmarca o que não for dele antes de salvar, e a seção "Talvez seja você" mostra os casos em dúvida.

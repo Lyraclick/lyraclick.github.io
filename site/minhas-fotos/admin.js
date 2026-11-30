@@ -85,25 +85,31 @@
       return;
     }
     const saida = [];
+    conferir = { sem: [], dif: [], erro: [] };
     let nRostos = 0, comRosto = 0, erros = 0;
     const inicio = performance.now();
     for (let i = 0; i < pares.length && !parar; i++) {
       const { drive: d, arquivo } = pares[i];
-      let r = [];
+      let r = [], x;
       try {
         const canvas = await LYRA.imagemReduzida(arquivo, CFG.ladoAnalise);
-        const minimo = 28 / Math.max(canvas.width, canvas.height); // rosto pequeno demais não serve
-        r = (await LYRA.rostos(canvas))
-          .filter((x) => Math.max(x.caixa[2], x.caixa[3]) >= minimo)
-          .map((x) => ({ b: x.caixa, ...LYRA.descParaTexto(x.desc) }));
+        const minimo = 28 / Math.max(canvas.width, canvas.height); // rosto pequeno demais (gente lá no fundo) não conta
+        const achados = (await LYRA.rostos(canvas)).filter((a) => Math.max(a.caixa[2], a.caixa[3]) >= minimo);
+        const bons = achados.filter((a) => a.bom), ruins = achados.filter((a) => !a.bom);
+        r = bons.map((a) => ({ b: a.caixa, ...LYRA.descParaTexto(a.desc) }));
+        if (!achados.length) x = "sem";
+        else if (ruins.length) x = "dif";
+        if (x) conferir[x].push({ n: d.n, mini: miniaturaMarcada(canvas, ruins), bons: bons.length, ruins: ruins.length });
         canvas.width = canvas.height = 0;
       } catch (e) {
         erros++;
+        x = "sem";
+        conferir.erro.push({ n: d.n });
         console.warn("Falhou:", arquivo.name, e);
       }
       nRostos += r.length;
       if (r.length) comRosto++;
-      saida.push({ n: d.n, id: d.id, t: d.t, r });
+      saida.push(x ? { n: d.n, id: d.id, t: d.t, r, x } : { n: d.n, id: d.id, t: d.t, r });
       const feito = i + 1, seg = (performance.now() - inicio) / 1000;
       const falta = Math.round((seg / feito) * (pares.length - feito));
       barra.style.width = (100 * feito) / pares.length + "%";
@@ -124,13 +130,55 @@
       modelo: "human 3.3.6 · faceres",
       fotos: saida,
     };
-    $("#numeros").innerHTML = `<div><b>${pares.length}</b>fotos analisadas</div><div><b>${comRosto}</b>com rosto</div><div><b>${nRostos}</b>rostos</div>` + (erros ? `<div><b>${erros}</b>não abriram</div>` : "");
+    $("#numeros").innerHTML = `<div><b>${pares.length}</b>fotos analisadas</div><div><b>${comRosto}</b>com rosto reconhecido</div><div><b>${nRostos}</b>rostos</div><div><b>${conferir.sem.length}</b>sem rosto</div><div><b>${conferir.dif.length}</b>com rosto duvidoso</div>` + (erros ? `<div><b>${erros}</b>não abriram</div>` : "");
     $("#numeros").hidden = false;
+    mostrarConferir();
     prepararLink();
     liberar(4);
     $("#passo4").scrollIntoView({ behavior: "smooth", block: "start" });
   };
   $("#bt-parar").onclick = () => (parar = true);
+
+  // ---------- fotos para a Lyra Click conferir ----------
+  let conferir = { sem: [], dif: [], erro: [] };
+
+  // Miniatura leve, com os rostos que não deu para reconhecer marcados em laranja.
+  function miniaturaMarcada(canvas, ruins) {
+    const k = 260 / Math.max(canvas.width, canvas.height);
+    const c = document.createElement("canvas");
+    c.width = Math.round(canvas.width * k); c.height = Math.round(canvas.height * k);
+    const g = c.getContext("2d");
+    g.drawImage(canvas, 0, 0, c.width, c.height);
+    g.strokeStyle = "#e09a50"; g.lineWidth = 3;
+    for (const a of ruins) g.strokeRect(a.caixa[0] * c.width, a.caixa[1] * c.height, a.caixa[2] * c.width, a.caixa[3] * c.height);
+    return c.toDataURL("image/jpeg", 0.75);
+  }
+
+  function mostrarConferir() {
+    const bloco = $("#conferir");
+    const grade = (lista, legenda) => `<div class="mf-grade">${lista.map((f) =>
+      `<figure class="mf-conferir"><img src="${f.mini}" alt=""><figcaption>${esc(f.n)}${legenda(f)}</figcaption></figure>`).join("")}</div>`;
+    let html = "";
+    if (conferir.dif.length)
+      html += `<h3>Rosto duvidoso (${conferir.dif.length})</h3>
+        <p class="mf-status">Tem gente nessas fotos, mas o rosto marcado em laranja está de perfil, coberto ou borrado. Essa pessoa provavelmente <b>não vai achar</b> a foto pela selfie.</p>
+        ${grade(conferir.dif, (f) => `<br><small>${f.ruins} duvidoso${f.ruins > 1 ? "s" : ""}${f.bons ? ` · ${f.bons} reconhecido${f.bons > 1 ? "s" : ""}` : ""}</small>`)}`;
+    if (conferir.sem.length)
+      html += `<h3>Nenhum rosto encontrado (${conferir.sem.length})</h3>
+        <p class="mf-status">Paisagem, detalhe, gente de costas ou muito longe. Ninguém acha essas pela selfie; o cliente vê todas em "Fotos sem rosto reconhecido".</p>
+        ${grade(conferir.sem, () => "")}`;
+    if (conferir.erro.length)
+      html += `<h3>Não abriram (${conferir.erro.length})</h3><ul class="mf-lista-curta">${conferir.erro.map((f) => `<li>${esc(f.n)}</li>`).join("")}</ul>`;
+    if (!html) html = `<div class="mf-ok">Todas as fotos têm rosto reconhecido. Nada para conferir.</div>`;
+    else html = `<p class="mf-status">Vale mandar essas à mão para quem aparece nelas. <button class="mf-botao claro pequeno" id="bt-copiar-nomes">Copiar nomes dos arquivos</button></p>` + html;
+    bloco.innerHTML = `<h2>Para você conferir</h2>` + html;
+    bloco.hidden = false;
+    const bt = $("#bt-copiar-nomes");
+    if (bt) bt.onclick = async () => {
+      const txt = [...conferir.dif.map((f) => f.n + " (rosto duvidoso)"), ...conferir.sem.map((f) => f.n + " (sem rosto)"), ...conferir.erro.map((f) => f.n + " (não abriu)")].join("\n");
+      try { await navigator.clipboard.writeText(txt); bt.textContent = "Copiado ✓"; } catch { bt.textContent = "Não deu para copiar"; }
+    };
+  }
 
   // ---------- 4. publicar ----------
   function linkCliente() {
@@ -140,7 +188,7 @@
     const url = linkCliente();
     $("#link-cliente").textContent = url;
     $("#bt-abrir").href = url;
-    const msg = `Oi! As fotos de ${indice.evento} estão prontas. Abra o link, tire uma selfie e salve as suas fotos direto no celular: ${url}`;
+    const msg = `Oi! As fotos de ${indice.evento} estão prontas 📸\n\nAbra o link, tire uma selfie e salve as suas fotos direto no celular: ${url}\n\nO reconhecimento facial nem sempre acha todas, então dá uma olhada também em "Ver todas no Drive".\n\nSe postar, marca a @lyraclick 💚`;
     $("#bt-whats").href = "https://wa.me/?text=" + encodeURIComponent(msg);
   }
 
