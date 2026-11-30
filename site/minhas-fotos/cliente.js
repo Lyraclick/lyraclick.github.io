@@ -42,6 +42,14 @@
     $("#res-evento").textContent = nome;
     $("#ev-data").textContent = indice.data ? new Date(indice.data + "T12:00").toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" }) : "Lyra Click";
     $("#ev-total").textContent = `${fotos.length} fotos neste álbum.`;
+    if (indice.capa) {
+      const img = $("#ev-capa img");
+      img.dataset.id = indice.capa; img.dataset.lado = 1600;
+      img.onerror = () => { if (img.dataset.tentou) $("#ev-capa").hidden = true; else lyraMiniaturaFalhou(img); };
+      img.src = LYRA.miniatura(indice.capa, 1600);
+      img.alt = "Capa do álbum " + nome;
+      $("#ev-capa").hidden = false;
+    }
     $("#link-pasta").href = "https://drive.google.com/drive/folders/" + encodeURIComponent(pasta);
     mostrar("selfie");
   }

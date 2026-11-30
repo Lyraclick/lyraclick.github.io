@@ -86,6 +86,7 @@
     }
     const saida = [];
     conferir = { sem: [], dif: [], erro: [] };
+    minis = [];
     let nRostos = 0, comRosto = 0, erros = 0;
     const inicio = performance.now();
     for (let i = 0; i < pares.length && !parar; i++) {
@@ -100,6 +101,7 @@
         if (!achados.length) x = "sem";
         else if (ruins.length) x = "dif";
         if (x) conferir[x].push({ n: d.n, mini: miniaturaMarcada(canvas, ruins), bons: bons.length, ruins: ruins.length });
+        minis.push({ id: d.id, n: d.n, rostos: bons.length, mini: miniaturaSimples(canvas, 200) });
         canvas.width = canvas.height = 0;
       } catch (e) {
         erros++;
@@ -133,11 +135,45 @@
     $("#numeros").innerHTML = `<div><b>${pares.length}</b>fotos analisadas</div><div><b>${comRosto}</b>com rosto reconhecido</div><div><b>${nRostos}</b>rostos</div><div><b>${conferir.sem.length}</b>sem rosto</div><div><b>${conferir.dif.length}</b>com rosto duvidoso</div>` + (erros ? `<div><b>${erros}</b>não abriram</div>` : "");
     $("#numeros").hidden = false;
     mostrarConferir();
+    // capa sugerida: a foto com mais gente reconhecida (dá para trocar no passo 4)
+    const sugerida = minis.reduce((a, b) => (b.rostos > a.rostos ? b : a), minis[0]);
+    baixado = false;
+    escolherCapa(sugerida && sugerida.id);
     prepararLink();
     liberar(4);
     $("#passo4").scrollIntoView({ behavior: "smooth", block: "start" });
   };
   $("#bt-parar").onclick = () => (parar = true);
+
+  // ---------- foto de capa ----------
+  let minis = [], baixado = false;
+
+  function miniaturaSimples(canvas, lado) {
+    const k = lado / Math.max(canvas.width, canvas.height);
+    const c = document.createElement("canvas");
+    c.width = Math.round(canvas.width * k); c.height = Math.round(canvas.height * k);
+    c.getContext("2d").drawImage(canvas, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.7);
+  }
+
+  function escolherCapa(id) {
+    if (!indice) return;
+    const antes = indice.capa;
+    if (id) indice.capa = id; else delete indice.capa;
+    const m = minis.find((f) => f.id === id);
+    $("#capa-escolhida").innerHTML = m ? `<img src="${m.mini}" alt="Capa: ${esc(m.n)}">` : `<p class="mf-status">Sem capa.</p>`;
+    const grade = $("#capa-grade");
+    if (grade.children.length !== minis.length)
+      grade.innerHTML = minis.map((f) =>
+        `<button type="button" data-capa="${esc(f.id)}" aria-pressed="false" title="${esc(f.n)}"><img src="${f.mini}" alt="${esc(f.n)}" loading="lazy"></button>`).join("");
+    for (const b of grade.children) b.setAttribute("aria-pressed", b.dataset.capa === id);
+    if (baixado && antes !== indice.capa)
+      $("#res4").innerHTML = `<div class="mf-erro">Você trocou a capa. Baixe o lyra-indice.json de novo e substitua o que está no Drive.</div>`;
+  }
+  $("#capa-grade").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-capa]");
+    if (b) escolherCapa(b.dataset.capa);
+  });
 
   // ---------- fotos para a Lyra Click conferir ----------
   let conferir = { sem: [], dif: [], erro: [] };
@@ -199,6 +235,7 @@
     a.download = LYRA.NOME_INDICE;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    baixado = true;
     $("#res4").innerHTML = `<div class="mf-ok">Baixado (${LYRA.mb(blob.size)}). Agora arraste para a pasta do freela no Drive e clique em Testar.</div>`;
   };
 

@@ -96,6 +96,18 @@
 .mf-conferir img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: var(--papel-2); }
 .mf-conferir figcaption { font-size: .78rem; color: var(--tinta-2); line-height: 1.3; margin-top: 4px; overflow-wrap: anywhere; }
 
+/* ---------- foto de capa ---------- */
+.mf-capa-titulo { font-size: 1.1rem; margin: 14px 0 2px; }
+.mf-capa-escolhida { margin: 10px 0; }
+.mf-capa-escolhida img { width: min(420px, 100%); aspect-ratio: 16/9; object-fit: cover; border-radius: 12px; }
+.mf-capa-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; max-height: 300px; overflow: auto; padding: 2px; margin-bottom: 18px; }
+.mf-capa-grade button { border: 0; padding: 0; border-radius: 8px; overflow: hidden; cursor: pointer; aspect-ratio: 1; background: var(--papel-2); outline: 3px solid transparent; outline-offset: -3px; }
+.mf-capa-grade button img { width: 100%; height: 100%; object-fit: cover; }
+.mf-capa-grade button[aria-pressed="true"] { outline-color: var(--ocre); }
+.mf-capa { position: relative; margin: -8px 0 22px; border-radius: 18px; overflow: hidden; aspect-ratio: 16/9; background: var(--papel-2); box-shadow: var(--sombra); }
+.mf-capa img { width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
+@media (max-width: 520px) { .mf-capa { aspect-ratio: 4/3; margin-left: calc(-1 * clamp(16px, 4vw, 40px)); margin-right: calc(-1 * clamp(16px, 4vw, 40px)); border-radius: 0; } }
+
 /* ---------- lembretes para o cliente ---------- */
 .mf-lembrete { display: flex; gap: 10px; align-items: flex-start; background: var(--papel-2); border-radius: 12px; padding: 12px 14px; font-size: .88rem; color: var(--tinta-2); margin: 14px 0; }
 .mf-lembrete b { color: var(--tinta); }
