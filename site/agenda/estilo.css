@@ -101,3 +101,6 @@ body.arrastando .projeto { outline: 2px dashed transparent; }
 .linha-balao { display: flex; gap: 8px; align-items: center; }
 .linha-balao input[type=color] { width: 40px; height: 40px; border: 0; padding: 0; background: none; border-radius: 50%; flex: 0 0 40px; }
 .linha-balao input[name=nome] { flex: 1; border: 1px solid var(--linha); border-radius: 10px; background: var(--papel); padding: 9px 10px; font-size: 16px; }
+
+footer .colar { text-decoration: none; background: var(--tinta); color: var(--papel); border-radius: 12px; padding: 11px 18px; font-size: 15px; font-weight: 600; }
+.vazia { background: var(--cartao); border: 2px dashed var(--linha); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; font-size: 15px; }
