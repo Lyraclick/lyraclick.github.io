@@ -6,6 +6,9 @@
   const CHAVE = "minha-agenda-v1";
   const CORES = ["#c0782b", "#3d7a5a", "#3b6ea8", "#9a4f9e", "#c2453b", "#b8932a", "#2f8f8f", "#6b6f3a"];
 
+  const BALOES_PADRAO = [["Editar", "#e0583f"], ["Gravar", "#d63384"], ["Fotografar", "#7b5cd6"], ["Postar", "#1f9bd1"],
+    ["Roteiro", "#d99a06"], ["Cobrar", "#2e9e5b"], ["Comprar", "#6c757d"]];
+
   // ---------- Dados ----------
   let dados = carregar();
   function novoId() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
@@ -13,7 +16,9 @@
     d.itens.forEach((i) => {
       if (!Array.isArray(i.projetoIds)) i.projetoIds = i.projetoId ? [i.projetoId] : [];
       delete i.projetoId;
+      if (!Array.isArray(i.baloes)) i.baloes = [];
     });
+    if (!Array.isArray(d.baloes)) d.baloes = BALOES_PADRAO.map(([nome, cor]) => ({ id: novoId(), nome, cor }));
     return d;
   }
   function carregar() {
@@ -22,11 +27,12 @@
       if (d && Array.isArray(d.projetos) && Array.isArray(d.itens)) return normalizar(d);
     } catch (e) { /* começa do zero */ }
     const p = (nome, cor) => ({ id: novoId(), nome, cor, status: "ativo", ondeParei: "" });
-    return { versao: 2, projetos: [p("Tamires", CORES[0]), p("Aya", CORES[1]), p("Professor de História", CORES[2]), p("Professor de Literatura", CORES[3])], itens: [] };
+    return normalizar({ versao: 2, projetos: [p("Tamires", CORES[0]), p("Aya", CORES[1]), p("Professor de História", CORES[2]), p("Professor de Literatura", CORES[3])], itens: [] });
   }
   function salvar() { localStorage.setItem(CHAVE, JSON.stringify(dados)); }
   const projeto = (id) => dados.projetos.find((p) => p.id === id);
   const item = (id) => dados.itens.find((i) => i.id === id);
+  const balao = (id) => dados.baloes.find((b) => b.id === id);
   const corDe = (i) => (projeto(i.projetoIds[0]) || {}).cor || "#8a8f80";
 
   // ---------- Datas ----------
@@ -69,6 +75,7 @@
       <button class="check" data-marcar aria-label="Marcar como feito"></button>
       <span class="texto" data-abrir>${esc(i.titulo)}
         ${i.data ? `<span class="data ${atras ? "atras" : ""}">${esc(quando(i.data))}</span>` : ""}
+        ${i.baloes.map(balao).filter(Boolean).map((b) => `<button type="button" class="balao" data-tirar-balao="${esc(b.id)}" style="--b:${esc(b.cor)}">${esc(b.nome)}</button>`).join("")}
         ${outros.map((p) => `<span class="tag" style="--cor:${esc(p.cor)}">${esc(p.nome)}</span>`).join("")}
         ${i.notas ? `<span class="nota">${esc(i.notas)}</span>` : ""}
       </span>
@@ -84,6 +91,8 @@
     const comData = pend.filter((i) => i.data && i.projetoIds.some((id) => (projeto(id) || {}).status !== "concluido"))
       .sort((a, b) => a.data.localeCompare(b.data));
 
+    $("#barra").innerHTML = dados.baloes.map((b) => `<span class="balao" data-balao="${esc(b.id)}" style="--b:${esc(b.cor)}">${esc(b.nome)}</span>`).join("") +
+      `<button class="balao lapis" data-editar-baloes aria-label="Editar balões">✎</button>`;
     let html = "";
     if (comData.length) {
       html += `<section class="datas"><h2>Datas</h2><ul>${comData.map((i) => {
@@ -123,6 +132,13 @@
       aviso("Feito ✓", () => { i.feito = false; salvar(); render(); });
       return;
     }
+    const tb = t.closest("[data-tirar-balao]");
+    if (tb && li) {
+      const i = item(li.dataset.item), id = tb.dataset.tirarBalao, b = balao(id);
+      i.baloes = i.baloes.filter((x) => x !== id); salvar(); render();
+      aviso(`${b ? b.nome : "Balão"} tirado`, () => { i.baloes.push(id); salvar(); render(); });
+      return;
+    }
     if (t.closest("[data-abrir]") && li) return editarItem(item(li.dataset.item));
     if (t.closest("[data-editar-projeto]")) return editarProjeto(projeto(t.closest("[data-projeto]").dataset.projeto));
     if (t.closest("[data-novo-projeto]")) return editarProjeto();
@@ -138,7 +154,7 @@
     if (ev.target.matches("[data-novo]")) {
       const titulo = ev.target.value.trim();
       if (!titulo) return;
-      dados.itens.push({ id: novoId(), projetoIds: [sec.dataset.projeto], titulo, data: "", notas: "", feito: false, criado: Date.now() });
+      dados.itens.push({ id: novoId(), projetoIds: [sec.dataset.projeto], baloes: [], titulo, data: "", notas: "", feito: false, criado: Date.now() });
       salvar(); render();
       const de = app.querySelector(`[data-projeto="${sec.dataset.projeto}"] [data-novo]`);
       if (de) de.focus(); // continua escrevendo a próxima
@@ -171,6 +187,10 @@
         <div class="chips">${dados.projetos.filter((p) => p.status !== "concluido" || i.projetoIds.includes(p.id)).map((p) =>
           `<label class="chip" style="--cor:${esc(p.cor)}"><input type="checkbox" name="p" value="${esc(p.id)}" ${i.projetoIds.includes(p.id) ? "checked" : ""}><span>${esc(p.nome)}</span></label>`).join("")}</div>
       </div>
+      <div class="campo">Balões
+        <div class="chips">${dados.baloes.map((b) =>
+          `<label class="chip" style="--cor:${esc(b.cor)}"><input type="checkbox" name="b" value="${esc(b.id)}" ${i.baloes.includes(b.id) ? "checked" : ""}><span>${esc(b.nome)}</span></label>`).join("")}</div>
+      </div>
       <label class="campo">Anotação<input name="notas" value="${esc(i.notas || "")}" placeholder="Ex.: R$ 300,00"></label>
       <div class="acoes">
         <button class="btn perigo" value="apagar" formnovalidate>Apagar</button>
@@ -183,7 +203,7 @@
       const ps = fd.getAll("p");
       if (!titulo) return false;
       if (!ps.length) { aviso("Marque pelo menos um projeto."); return false; }
-      Object.assign(i, { titulo, data: fd.get("data") || "", projetoIds: ps, notas: String(fd.get("notas") || "").trim() });
+      Object.assign(i, { titulo, data: fd.get("data") || "", projetoIds: ps, baloes: fd.getAll("b"), notas: String(fd.get("notas") || "").trim() });
       salvar(); render();
     });
   }
@@ -267,11 +287,115 @@
         const ids = [p.id, ...(i.tambem || []).map((x) => acharProjeto(x).id)];
         const ja = dados.itens.find((x) => semAcento(x.titulo) === semAcento(i.titulo) && x.projetoIds.includes(p.id));
         if (ja) { if (typeof i.feito === "boolean") ja.feito = i.feito; return; }
-        dados.itens.push({ id: novoId(), projetoIds: [...new Set(ids)], titulo: String(i.titulo).trim(), data, notas: String(i.notas || ""), feito: !!i.feito, criado: Date.now() });
+        const bs = (i.baloes || []).map((nome) => {
+          let b = dados.baloes.find((x) => semAcento(x.nome) === semAcento(nome));
+          if (!b) { b = { id: novoId(), nome: String(nome).trim(), cor: "#6c757d" }; dados.baloes.push(b); }
+          return b.id;
+        });
+        dados.itens.push({ id: novoId(), baloes: bs, projetoIds: [...new Set(ids)], titulo: String(i.titulo).trim(), data, notas: String(i.notas || ""), feito: !!i.feito, criado: Date.now() });
         n++;
       });
     });
     return n;
+  }
+
+  // ---------- Balões: arrastar ----------
+  const barra = $("#barra");
+  let arraste = null;
+  function alvoEm(x, y) {
+    const el = document.elementFromPoint(x, y);
+    if (!el) return null;
+    return el.closest("[data-item]") || el.closest("[data-projeto]");
+  }
+  function marcarAlvo(el) {
+    if (arraste.alvo === el) return;
+    if (arraste.alvo) arraste.alvo.classList.remove("alvo");
+    arraste.alvo = el;
+    if (el) el.classList.add("alvo");
+  }
+  function rolar() {
+    if (!arraste || !arraste.ativo) return;
+    const y = arraste.y, h = window.innerHeight, topo = barra.getBoundingClientRect().bottom;
+    // Só rola para cima depois que o dedo já desceu (senão rola logo ao sair da barra).
+    if (y > topo + 120) arraste.desceu = true;
+    if (y > h - 70) window.scrollBy(0, 12);
+    else if (arraste.desceu && y < topo + 50) window.scrollBy(0, -12);
+    marcarAlvo(alvoEm(arraste.x, arraste.y));
+    requestAnimationFrame(rolar);
+  }
+  function comecar() {
+    arraste.ativo = true;
+    const g = arraste.el.cloneNode(true);
+    g.className = "balao fantasma"; g.style.setProperty("--b", arraste.el.style.getPropertyValue("--b"));
+    document.body.appendChild(g); arraste.fantasma = g;
+    mover(arraste.x, arraste.y);
+    document.body.classList.add("arrastando");
+    if (navigator.vibrate) navigator.vibrate(15);
+    requestAnimationFrame(rolar);
+  }
+  function mover(x, y) {
+    arraste.x = x; arraste.y = y;
+    if (arraste.fantasma) arraste.fantasma.style.transform = `translate(${x}px, ${y}px) translate(-50%, -130%)`;
+  }
+  barra.addEventListener("pointerdown", (e) => {
+    const el = e.target.closest("[data-balao]");
+    if (!el) return;
+    arraste = { el, id: el.dataset.balao, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, ativo: false, alvo: null };
+    arraste.timer = setTimeout(() => arraste && !arraste.ativo && comecar(), 280); // segurar também começa
+  });
+  window.addEventListener("pointermove", (e) => {
+    if (!arraste) return;
+    if (!arraste.ativo) {
+      const dx = e.clientX - arraste.x0, dy = e.clientY - arraste.y0;
+      if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { arraste.x = e.clientX; arraste.y = e.clientY; comecar(); }
+      else if (Math.abs(dx) > 8) { clearTimeout(arraste.timer); arraste = null; return; }
+      else return;
+    }
+    e.preventDefault();
+    mover(e.clientX, e.clientY);
+    marcarAlvo(alvoEm(e.clientX, e.clientY));
+  }, { passive: false });
+  function soltar(e, cancelar) {
+    if (!arraste) return;
+    clearTimeout(arraste.timer);
+    const a = arraste; arraste = null;
+    if (!a.ativo) return;
+    a.fantasma.remove(); document.body.classList.remove("arrastando");
+    if (a.alvo) a.alvo.classList.remove("alvo");
+    if (cancelar || !a.alvo) return;
+    const b = balao(a.id);
+    if (a.alvo.dataset.item) {
+      const i = item(a.alvo.dataset.item);
+      if (!i.baloes.includes(b.id)) i.baloes.push(b.id);
+      salvar(); render(); aviso(`${b.nome} → ${i.titulo}`);
+    } else {
+      const pid = a.alvo.dataset.projeto;
+      const i = { id: novoId(), projetoIds: [pid], baloes: [b.id], titulo: b.nome, data: "", notas: "", feito: false, criado: Date.now() };
+      dados.itens.push(i); salvar(); render();
+      aviso(`Nova tarefa “${b.nome}” em ${projeto(pid).nome}`, () => { dados.itens = dados.itens.filter((x) => x !== i); salvar(); render(); });
+    }
+  }
+  window.addEventListener("pointerup", (e) => soltar(e, false));
+  window.addEventListener("pointercancel", (e) => soltar(e, true));
+  barra.addEventListener("contextmenu", (e) => e.preventDefault());
+  barra.addEventListener("click", (e) => { if (e.target.closest("[data-editar-baloes]")) editarBaloes(); });
+
+  function editarBaloes() {
+    const linhaB = (b) => `<div class="linha-balao"><input type="color" name="cor" value="${esc(b.cor)}"><input name="nome" value="${esc(b.nome)}" placeholder="Novo balão…"><input type="hidden" name="id" value="${esc(b.id || "")}"></div>`;
+    janela(`
+      <h2>Balões</h2>
+      <p class="dica">Toque na bolinha para trocar a cor. Apague o nome para tirar o balão.</p>
+      ${dados.baloes.map(linhaB).join("")}
+      ${linhaB({ cor: "#888888", nome: "" })}
+      ${linhaB({ cor: "#2f8f8f", nome: "" })}
+      <div class="acoes"><span></span><button class="btn" value="cancelar" formnovalidate>Cancelar</button><button class="btn forte" value="salvar">Salvar</button></div>`, (fd) => {
+      const nomes = fd.getAll("nome"), cores = fd.getAll("cor"), ids = fd.getAll("id");
+      const novos = [];
+      nomes.forEach((n, k) => { n = n.trim(); if (n) novos.push({ id: ids[k] || novoId(), nome: n, cor: cores[k] }); });
+      const ficam = new Set(novos.map((b) => b.id));
+      dados.itens.forEach((i) => { i.baloes = i.baloes.filter((id) => ficam.has(id)); });
+      dados.baloes = novos; salvar(); render();
+    });
   }
 
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !dlg.open && !app.contains(document.activeElement)) render(); });

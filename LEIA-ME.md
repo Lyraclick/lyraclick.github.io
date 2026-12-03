@@ -99,5 +99,6 @@ Depois é só atualizar o `dados.js`.
 
 - Fica em `lyraclick.github.io/agenda/`. Arquivos em `site/agenda/`.
 - Uma tela só: em cima as tarefas que têm data; embaixo um cartão por projeto, com "onde parei" e a lista. Toque na bolinha para marcar como feito, escreva em "+ adicionar" para criar. Toque numa tarefa para pôr data, anotação ou colocá-la em mais de um projeto. Toque no nome do projeto para renomear, arquivar ou apagar.
+- Balões coloridos no topo (Editar, Gravar, Postar…): arraste um balão para uma tarefa para marcá-la, ou para o espaço vazio de um projeto para criar uma tarefa com aquele nome. Toque no balão de uma tarefa para tirar. O ✎ no fim da barra cria, renomeia, troca a cor e apaga balões.
 - Os dados ficam **só no aparelho** (no navegador), não no GitHub. No rodapé: "Colar do Claude" e "Cópia de segurança".
 - Se mudar `app.js` ou `estilo.css`, troque o `?v=` no `site/agenda/index.html` e no `site/agenda/sw.js`.
