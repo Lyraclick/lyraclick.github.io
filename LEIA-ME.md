@@ -94,3 +94,11 @@ As espécies foram identificadas pelas fotos, e o selo de cada uma mostra o grau
 Para confirmar as marcadas como "a confirmar" (os dois besouros e a borboleta de faixas amarelas),
 postem as fotos no [iNaturalist](https://www.inaturalist.org). A comunidade de especialistas costuma responder em poucos dias.
 Depois é só atualizar o `dados.js`.
+
+## Minha Agenda (agenda por projeto)
+
+- Fica em `lyraclick.github.io/agenda/`. Arquivos em `site/agenda/`.
+- Os projetos e tarefas ficam guardados **só no aparelho** (no navegador), não no GitHub. Para levar para outro aparelho ou guardar: Ajustes > Baixar cópia / Restaurar cópia.
+- Para trazer coisas de uma conversa com o Claude: peça "me dá o bloco pra minha agenda" e cole em Ajustes > Colar bloco do Claude. O modelo do bloco aparece em Ajustes > Ver modelo.
+- Uma tarefa pode estar em vários projetos (ou em nenhum) e pode ser ligada a outras tarefas. A aba **Mapa** mostra tudo como mapa mental: arraste as bolhas, toque em "↔ Ligar" e depois em duas coisas para ligar ou desligar.
+- Se mudar `app.js` ou `estilo.css`, troque o `?v=` no `site/agenda/index.html` e a `VERSAO`/lista no `site/agenda/sw.js`.
