@@ -186,6 +186,13 @@
     };
     dlg.showModal();
   }
+  // Enter num campo = botão principal (Salvar). Nunca o primeiro botão da janela, que pode ser "Apagar".
+  form.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Enter" || ev.target.tagName !== "INPUT" || ev.isComposing) return;
+    ev.preventDefault();
+    const principal = form.querySelector(".btn.forte");
+    if (principal) form.requestSubmit(principal);
+  });
 
   function editarItem(i) {
     janela(`
@@ -206,7 +213,10 @@
         <button class="btn" value="cancelar" formnovalidate>Cancelar</button>
         <button class="btn forte" value="salvar">Salvar</button>
       </div>`, (fd, b) => {
-      if (b === "apagar") { dados.itens = dados.itens.filter((x) => x !== i); salvar(); render(); return; }
+      if (b === "apagar") {
+        if (!confirm(`Apagar “${i.titulo}”?`)) return false;
+        dados.itens = dados.itens.filter((x) => x !== i); salvar(); render(); return;
+      }
       const titulo = String(fd.get("titulo") || "").trim();
       const ps = fd.getAll("p");
       if (!titulo) return false;
