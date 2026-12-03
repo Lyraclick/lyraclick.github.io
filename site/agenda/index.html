@@ -13,30 +13,17 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icone.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icone-180.png">
-  <link rel="stylesheet" href="estilo.css?v=20261203b">
+  <link rel="stylesheet" href="estilo.css?v=20261203d">
 </head>
 <body>
   <header class="topo">
-    <div>
-      <div class="topo-dia" id="topo-dia"></div>
-      <h1 class="topo-titulo" id="topo-titulo">Agenda</h1>
-    </div>
-    <button class="btn-redondo" id="btn-novo" aria-label="Adicionar">+</button>
+    <div class="topo-dia" id="topo-dia"></div>
+    <h1>Agenda</h1>
   </header>
-
+  <nav class="barra" id="barra" aria-label="Balões: arraste para uma tarefa"></nav>
   <main id="app"></main>
-
-  <nav class="abas">
-    <a href="#/" data-aba="inicio"><span class="ic">◉</span>Início</a>
-    <a href="#/projetos" data-aba="projetos"><span class="ic">▦</span>Projetos</a>
-    <a href="#/mapa" data-aba="mapa"><span class="ic">⌘</span>Mapa</a>
-    <a href="#/mes" data-aba="mes"><span class="ic">▤</span>Mês</a>
-    <a href="#/ajustes" data-aba="ajustes"><span class="ic">⚙</span>Ajustes</a>
-  </nav>
-
   <dialog id="dialogo"><form method="dialog" id="dialogo-form"></form></dialog>
   <div class="aviso" id="aviso" hidden></div>
-
-  <script src="app.js?v=20261203b"></script>
+  <script src="app.js?v=20261203d"></script>
 </body>
 </html>
