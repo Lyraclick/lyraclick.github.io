@@ -75,7 +75,7 @@
       <button class="check" data-marcar aria-label="Marcar como feito"></button>
       <span class="texto" data-abrir>${esc(i.titulo)}
         ${i.data ? `<span class="data ${atras ? "atras" : ""}">${esc(quando(i.data))}</span>` : ""}
-        ${i.baloes.map(balao).filter(Boolean).map((b) => `<button type="button" class="balao" data-tirar-balao="${esc(b.id)}" style="--b:${esc(b.cor)}">${esc(b.nome)}</button>`).join("")}
+        ${i.baloes.map(balao).filter(Boolean).map((b) => `<button type="button" class="balao" data-tirar-balao="${esc(b.id)}" style="--b:${esc(b.cor)}" aria-label="Tirar ${esc(b.nome)}">${esc(b.nome)}<span class="x">×</span></button>`).join("")}
         ${outros.map((p) => `<span class="tag" style="--cor:${esc(p.cor)}">${esc(p.nome)}</span>`).join("")}
         ${i.notas ? `<span class="nota">${esc(i.notas)}</span>` : ""}
       </span>
@@ -133,6 +133,7 @@
       return;
     }
     const tb = t.closest("[data-tirar-balao]");
+    if (tb && ignorarClique) { ignorarClique = false; return; }
     if (tb && li) {
       const i = item(li.dataset.item), id = tb.dataset.tirarBalao, b = balao(id);
       i.baloes = i.baloes.filter((x) => x !== id); salvar(); render();
@@ -301,13 +302,16 @@
 
   // ---------- Balões: arrastar ----------
   const barra = $("#barra");
-  let arraste = null;
+  let arraste = null, ignorarClique = false;
   function alvoEm(x, y) {
     const el = document.elementFromPoint(x, y);
     if (!el) return null;
     return el.closest("[data-item]") || el.closest("[data-projeto]");
   }
   function marcarAlvo(el) {
+    // Balão tirado de uma tarefa: só vale soltar em outra tarefa; o resto é "tirar".
+    if (arraste.origem && el && (!el.dataset.item || el.dataset.item === arraste.origem)) el = null;
+    if (arraste.fantasma) arraste.fantasma.classList.toggle("tirando", !!arraste.origem && !el);
     if (arraste.alvo === el) return;
     if (arraste.alvo) arraste.alvo.classList.remove("alvo");
     arraste.alvo = el;
@@ -326,7 +330,7 @@
   function comecar() {
     arraste.ativo = true;
     const g = arraste.el.cloneNode(true);
-    g.className = "balao fantasma"; g.style.setProperty("--b", arraste.el.style.getPropertyValue("--b"));
+    g.className = "balao fantasma"; g.querySelectorAll(".x").forEach((x) => x.remove()); g.style.setProperty("--b", arraste.el.style.getPropertyValue("--b"));
     document.body.appendChild(g); arraste.fantasma = g;
     mover(arraste.x, arraste.y);
     document.body.classList.add("arrastando");
@@ -343,11 +347,19 @@
     arraste = { el, id: el.dataset.balao, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, ativo: false, alvo: null };
     arraste.timer = setTimeout(() => arraste && !arraste.ativo && comecar(), 280); // segurar também começa
   });
+  // Balão que já está numa tarefa: arrastar para outra tarefa muda; soltar fora tira.
+  app.addEventListener("pointerdown", (e) => {
+    const el = e.target.closest("[data-tirar-balao]"), li = e.target.closest("[data-item]");
+    if (!el || !li) return;
+    arraste = { el, id: el.dataset.tirarBalao, origem: li.dataset.item, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, ativo: false, alvo: null, livre: true };
+  });
   window.addEventListener("pointermove", (e) => {
     if (!arraste) return;
     if (!arraste.ativo) {
       const dx = e.clientX - arraste.x0, dy = e.clientY - arraste.y0;
-      if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { arraste.x = e.clientX; arraste.y = e.clientY; comecar(); }
+      if (arraste.livre && Math.hypot(dx, dy) > 8) { arraste.x = e.clientX; arraste.y = e.clientY; comecar(); }
+      else if (arraste.livre) return;
+      else if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { arraste.x = e.clientX; arraste.y = e.clientY; comecar(); }
       else if (Math.abs(dx) > 8) { clearTimeout(arraste.timer); arraste = null; return; }
       else return;
     }
@@ -362,8 +374,24 @@
     if (!a.ativo) return;
     a.fantasma.remove(); document.body.classList.remove("arrastando");
     if (a.alvo) a.alvo.classList.remove("alvo");
-    if (cancelar || !a.alvo) return;
     const b = balao(a.id);
+    if (a.origem) {
+      ignorarClique = true; setTimeout(() => (ignorarClique = false), 400);
+      if (cancelar) return;
+      const de = item(a.origem);
+      de.baloes = de.baloes.filter((x) => x !== a.id);
+      if (a.alvo) {
+        const para = item(a.alvo.dataset.item);
+        if (!para.baloes.includes(a.id)) para.baloes.push(a.id);
+        salvar(); render();
+        aviso(`${b.nome} → ${para.titulo}`, () => { para.baloes = para.baloes.filter((x) => x !== a.id); de.baloes.push(a.id); salvar(); render(); });
+      } else {
+        salvar(); render();
+        aviso(`${b.nome} tirado`, () => { de.baloes.push(a.id); salvar(); render(); });
+      }
+      return;
+    }
+    if (cancelar || !a.alvo) return;
     if (a.alvo.dataset.item) {
       const i = item(a.alvo.dataset.item);
       if (!i.baloes.includes(b.id)) i.baloes.push(b.id);
