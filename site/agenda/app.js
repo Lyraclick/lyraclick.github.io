@@ -7,7 +7,7 @@
   const CORES = ["#c0782b", "#3d7a5a", "#3b6ea8", "#9a4f9e", "#c2453b", "#b8932a", "#2f8f8f", "#6b6f3a"];
 
   const BALOES_PADRAO = [["Editar", "#e0583f"], ["Gravar", "#d63384"], ["Fotografar", "#7b5cd6"], ["Postar", "#1f9bd1"],
-    ["Roteiro", "#d99a06"], ["Cobrar", "#2e9e5b"], ["Comprar", "#6c757d"]];
+    ["Roteiro", "#d99a06"], ["Cobrar", "#2e9e5b"], ["Pagar", "#0f9d8a"], ["Comprar", "#6c757d"]];
 
   // ---------- Dados ----------
   let dados = carregar();
@@ -288,7 +288,10 @@
         const ids = [p.id, ...(i.tambem || []).map((x) => acharProjeto(x).id)];
         const bs = (i.baloes || []).map((nome) => {
           let b = dados.baloes.find((x) => semAcento(x.nome) === semAcento(nome));
-          if (!b) { b = { id: novoId(), nome: String(nome).trim(), cor: "#6c757d" }; dados.baloes.push(b); }
+          if (!b) {
+            const padrao = BALOES_PADRAO.find(([n]) => semAcento(n) === semAcento(nome));
+            b = { id: novoId(), nome: String(nome).trim(), cor: padrao ? padrao[1] : "#6c757d" }; dados.baloes.push(b);
+          }
           return b.id;
         });
         // Já existe (ex.: colou o mesmo bloco de novo): só completa, não duplica.
