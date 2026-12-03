@@ -94,6 +94,10 @@
     $("#barra").innerHTML = dados.baloes.map((b) => `<span class="balao" data-balao="${esc(b.id)}" style="--b:${esc(b.cor)}">${esc(b.nome)}</span>`).join("") +
       `<button class="balao lapis" data-editar-baloes aria-label="Editar balões">✎</button>`;
     let html = "";
+    if (!dados.itens.length) {
+      html += `<section class="vazia"><b>Agenda vazia?</b> Copie o link que o Claude mandou e toque aqui:
+        <button class="btn forte" data-colar>📋 Colar link do Claude</button></section>`;
+    }
     if (comData.length) {
       html += `<section class="datas"><h2>Datas</h2><ul>${comData.map((i) => {
         const p = projeto(i.projetoIds[0]);
@@ -117,7 +121,8 @@
     html += `<button class="btn-projeto" data-novo-projeto>+ Novo projeto</button>`;
     html += `<footer>
       ${arquivados.length ? `<details><summary>Arquivados (${arquivados.length})</summary>${arquivados.map((p) => `<button class="arq" data-reativar="${esc(p.id)}">${esc(p.nome)} · reativar</button>`).join("")}</details>` : ""}
-      <button data-mais>Colar do Claude · Cópia de segurança</button>
+      <button class="colar" data-colar>📋 Colar link do Claude</button>
+      <button data-mais>Cópia de segurança e mais</button>
     </footer>`;
     app.innerHTML = html;
   }
@@ -145,6 +150,7 @@
     if (t.closest("[data-novo-projeto]")) return editarProjeto();
     if (t.closest("[data-reativar]")) { projeto(t.dataset.reativar).status = "ativo"; salvar(); render(); return; }
     if (t.closest("[data-mais]")) return mais();
+    if (t.closest("[data-colar]")) return colarRapido();
   });
 
   app.addEventListener("keydown", (ev) => {
@@ -239,8 +245,8 @@
   function mais() {
     janela(`
       <h2>Colar do Claude</h2>
-      <p class="dica">Peça ao Claude “o bloco pra minha agenda” e cole aqui.</p>
-      <textarea name="texto" placeholder='{ "agenda": { "projeto": "…", "itens": [ … ] } }'></textarea>
+      <p class="dica">Cole aqui o link ou o bloco que o Claude mandou.</p>
+      <textarea name="texto" placeholder="https://lyraclick.github.io/agenda/#importar=…"></textarea>
       <div class="acoes"><span></span><button class="btn" value="cancelar" formnovalidate>Fechar</button><button class="btn forte" value="colar">Adicionar</button></div>
       <h2>Cópia de segurança</h2>
       <p class="dica">Fica tudo só neste celular. Baixe uma cópia de vez em quando.</p>
@@ -269,7 +275,15 @@
   }
 
   // Aceita {agenda:{…}} ou uma lista deles. Tolera ```json em volta.
+  // Aceita o link (.../#importar=...) ou só o código dele, além do bloco em texto.
+  function deLink(texto) {
+    const m = String(texto).match(/importar=([A-Za-z0-9_\-+/=]+)/);
+    if (!m) return texto;
+    const b64 = m[1].replace(/-/g, "+").replace(/_/g, "/");
+    return new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+  }
   function importar(texto) {
+    texto = deLink(texto);
     const v = JSON.parse(texto.trim().replace(/^```[a-z]*\s*/i, "").replace(/```\s*$/, ""));
     let n = 0;
     const acharProjeto = (nome) => {
@@ -436,6 +450,17 @@
     });
   }
 
+  // Lê o que foi copiado (o celular mostra "Colar"); se não der, abre a caixa para colar à mão.
+  async function colarRapido() {
+    let texto = "";
+    try { texto = await navigator.clipboard.readText(); } catch (e) { /* sem permissão */ }
+    if (!texto || !(texto.includes("importar=") || texto.includes("agenda"))) { mais(); return; }
+    try {
+      const n = importar(texto); salvar(); render();
+      aviso(n ? `Adicionado: ${n} tarefa(s).` : "Tudo isso já estava na agenda.");
+    } catch (e) { mais(); }
+  }
+
   // Link que já traz tarefas: .../agenda/#importar=<texto em base64>.
   // O que vem depois do # não é enviado ao servidor: fica só no celular.
   function importarDoLink() {
@@ -443,9 +468,7 @@
     if (!m) return;
     history.replaceState(null, "", location.pathname);
     try {
-      const b64 = m[1].replace(/-/g, "+").replace(/_/g, "/");
-      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-      const texto = new TextDecoder().decode(bytes);
+      const texto = deLink(location.href.includes("importar=") ? location.href : "importar=" + m[1]);
       const lista = JSON.parse(texto);
       const nomes = [...new Set((Array.isArray(lista) ? lista : [lista]).map((x) => (x.agenda || x).projeto))];
       if (!confirm(`Adicionar à agenda?\n\n${nomes.join(", ")}`)) return;
