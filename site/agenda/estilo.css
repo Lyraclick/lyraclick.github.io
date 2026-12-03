@@ -112,30 +112,39 @@ footer .colar { text-decoration: none; background: var(--tinta); color: var(--pa
 .topo-titulo { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .btn-vista { border: 1px solid var(--linha); background: var(--cartao); color: var(--tinta); border-radius: 99px; padding: 7px 14px; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: var(--sombra); }
 .projeto .cab { display: flex; justify-content: space-between; align-items: center; }
-.alca { flex: 0 0 auto; color: var(--tinta-2); opacity: .45; font-size: 16px; letter-spacing: -3px; padding: 2px 6px 2px 10px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
-.projeto .cab .alca { font-size: 18px; }
+.alca { flex: 0 0 auto; color: var(--tinta-2); opacity: .7; font-size: 22px; line-height: 1; padding: 0 4px 0 12px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.projeto .cab .alca { font-size: 24px; }
 .pegando { position: relative; z-index: 5; background: var(--cartao); box-shadow: 0 10px 24px rgba(0,0,0,.18); border-radius: 12px; }
 .item.pegando { transform: scale(1.02); }
 .projeto.pegando { opacity: .95; transform: scale(.98); }
 
-/* Modo balões: as tarefas de cada projeto viram bolhas flutuantes */
-.modo-baloes .projeto ul { display: flex; flex-wrap: wrap; gap: 10px; padding: 8px 0 10px; }
-.modo-baloes .projeto .item {
-  border: 0; padding: 9px 16px 9px 9px; border-radius: 999px; align-items: center; gap: 8px; max-width: 100%;
-  background: color-mix(in srgb, var(--cor) 16%, var(--cartao));
-  box-shadow: 0 3px 10px color-mix(in srgb, var(--cor) 25%, transparent);
+/* Modo balões: cada projeto vira um balão grande que flutua */
+.projetos { display: flex; flex-direction: column; gap: 12px; }
+.resumo { display: none; }
+.modo-baloes .projetos { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; gap: 16px 12px; padding: 12px 0 6px; }
+.modo-baloes .projeto {
+  width: var(--tam); height: var(--tam); padding: 0; border: 0; border-radius: 50%;
+  background: radial-gradient(circle at 32% 26%, color-mix(in srgb, var(--cor) 55%, white), var(--cor) 62%, color-mix(in srgb, var(--cor) 80%, black));
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--cor) 35%, transparent), inset -6px -10px 18px rgba(0,0,0,.12);
   animation: flutuar var(--dur, 5s) ease-in-out var(--atraso, 0s) infinite;
 }
-.modo-baloes .projeto .item .check { flex-basis: 20px; width: 20px; height: 20px; margin: 0; background: var(--cartao); }
-.modo-baloes .projeto .item .nota, .modo-baloes .projeto .item .tag, .modo-baloes .projeto .alca { display: none; }
-.modo-baloes .projeto .item .texto { font-weight: 500; }
-.modo-baloes .projeto .item .balao { font-size: 10px; padding: 1px 6px; }
-.modo-baloes .projeto .item .balao .x { display: none; }
-.modo-baloes .projeto .item.alvo { outline: 3px dashed var(--cor); outline-offset: 2px; background: color-mix(in srgb, var(--cor) 30%, var(--cartao)); }
+.modo-baloes .projeto > :not(.resumo) { display: none; }
+.modo-baloes .resumo {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  width: 100%; height: 100%; padding: 16px; border: 0; border-radius: 50%; background: none; color: #fff;
+  text-align: center; cursor: pointer; touch-action: manipulation; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none;
+}
+.resumo b { font-family: var(--serif); font-size: clamp(15px, calc(var(--tam) / 8), 21px); line-height: 1.1; text-shadow: 0 1px 2px rgba(0,0,0,.25); overflow-wrap: anywhere; }
+.resumo .conta { font-size: 12px; opacity: .92; }
+.resumo .conta i { font-style: normal; font-weight: 700; }
+.resumo .parei-mini { font-size: 11px; opacity: .85; line-height: 1.2; max-width: 92%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.modo-baloes .projeto.pegando { animation: none; transform: scale(1.1); z-index: 5; box-shadow: 0 16px 34px rgba(0,0,0,.3); }
+.modo-baloes .projeto.alvo { outline: 4px dashed #fff; outline-offset: -8px; }
+.modo-baloes .btn-projeto { display: block; width: 100%; }
 @keyframes flutuar {
   0%, 100% { transform: translateY(0) rotate(0deg); }
-  33% { transform: translateY(-5px) rotate(-.6deg); }
-  66% { transform: translateY(3px) rotate(.5deg); }
+  33% { transform: translateY(-7px) rotate(-1.2deg); }
+  66% { transform: translateY(4px) rotate(1deg); }
 }
-@media (prefers-reduced-motion: reduce) { .modo-baloes .projeto .item { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .modo-baloes .projeto { animation: none; } }
 .aviso[hidden] { display: none; }
