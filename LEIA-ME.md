@@ -98,7 +98,6 @@ Depois é só atualizar o `dados.js`.
 ## Minha Agenda (agenda por projeto)
 
 - Fica em `lyraclick.github.io/agenda/`. Arquivos em `site/agenda/`.
-- Os projetos e tarefas ficam guardados **só no aparelho** (no navegador), não no GitHub. Para levar para outro aparelho ou guardar: Ajustes > Baixar cópia / Restaurar cópia.
-- Para trazer coisas de uma conversa com o Claude: peça "me dá o bloco pra minha agenda" e cole em Ajustes > Colar bloco do Claude. O modelo do bloco aparece em Ajustes > Ver modelo.
-- Uma tarefa pode estar em vários projetos (ou em nenhum) e pode ser ligada a outras tarefas. A aba **Mapa** mostra tudo como mapa mental: arraste as bolhas, toque em "↔ Ligar" e depois em duas coisas para ligar ou desligar.
-- Se mudar `app.js` ou `estilo.css`, troque o `?v=` no `site/agenda/index.html` e a `VERSAO`/lista no `site/agenda/sw.js`.
+- Uma tela só: em cima as tarefas que têm data; embaixo um cartão por projeto, com "onde parei" e a lista. Toque na bolinha para marcar como feito, escreva em "+ adicionar" para criar. Toque numa tarefa para pôr data, anotação ou colocá-la em mais de um projeto. Toque no nome do projeto para renomear, arquivar ou apagar.
+- Os dados ficam **só no aparelho** (no navegador), não no GitHub. No rodapé: "Colar do Claude" e "Cópia de segurança".
+- Se mudar `app.js` ou `estilo.css`, troque o `?v=` no `site/agenda/index.html` e no `site/agenda/sw.js`.
