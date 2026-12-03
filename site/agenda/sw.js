@@ -1,6 +1,6 @@
 // Deixa a agenda abrir sem internet. Troque a versão quando mudar os arquivos.
-const VERSAO = "agenda-20261203f";
-const ARQUIVOS = ["./", "index.html", "app.js?v=20261203f", "estilo.css?v=20261203f", "manifest.webmanifest", "icone.svg", "icone-180.png", "icone-192.png", "icone-512.png"];
+const VERSAO = "agenda-20261203g";
+const ARQUIVOS = ["./", "index.html", "app.js?v=20261203g", "estilo.css?v=20261203g", "manifest.webmanifest", "icone.svg", "icone-180.png", "icone-192.png", "icone-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
