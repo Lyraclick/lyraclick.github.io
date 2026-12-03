@@ -72,8 +72,8 @@
     const outros = i.projetoIds.filter((id) => id !== contexto).map(projeto).filter(Boolean);
     const atras = i.data && diasAte(i.data) < 0;
     const cor = (projeto(contexto) || {}).cor || corDe(i);
-    return `<li class="item" data-item="${esc(i.id)}" style="--cor:${esc(cor)}">
-      <button class="check" data-marcar aria-label="Marcar como feito"></button>
+    return `<li class="item ${i.feito ? "feito" : ""}" data-item="${esc(i.id)}" style="--cor:${esc(cor)}">
+      <button class="check" data-marcar aria-label="${i.feito ? "Desmarcar" : "Marcar como feito"}">${i.feito ? "✓" : ""}</button>
       <span class="texto" data-abrir>${esc(i.titulo)}
         ${i.data ? `<span class="data ${atras ? "atras" : ""}">${esc(quando(i.data))}</span>` : ""}
         ${i.baloes.map(balao).filter(Boolean).map((b) => `<button type="button" class="balao" data-tirar-balao="${esc(b.id)}" style="--b:${esc(b.cor)}" aria-label="Tirar ${esc(b.nome)}">${esc(b.nome)}<span class="x">×</span></button>`).join("")}
@@ -112,8 +112,9 @@
     }
 
     html += `<div class="projetos">` + ativos.map((p) => {
-      const lista = pend.filter((i) => i.projetoIds.includes(p.id))
-        .sort((a, b) => posicao(a) - posicao(b));
+      const todas = dados.itens.filter((i) => i.projetoIds.includes(p.id)).sort((a, b) => posicao(a) - posicao(b));
+      const lista = todas.filter((i) => !i.feito);
+      const riscadas = todas.length - lista.length;
       const n = (parseInt(p.id.slice(-3), 36) || 0) % 7; // cada balão flutua num ritmo diferente
       const tam = 112 + Math.min(lista.length, 6) * 12;   // mais tarefas, balão maior
       const atras = lista.some((i) => i.data && diasAte(i.data) < 0);
@@ -125,7 +126,8 @@
         </button>
         <div class="cab"><h2 data-editar-projeto>${esc(p.nome)}</h2><span class="alca" data-alca-projeto aria-label="Arrastar para mudar a ordem do projeto">≡</span></div>
         <input class="parei" data-parei value="${esc(p.ondeParei)}" placeholder="Onde parei…" enterkeyhint="done">
-        <ul>${lista.map((i) => linha(i, p.id)).join("")}</ul>
+        <ul>${todas.map((i) => linha(i, p.id)).join("")}</ul>
+        ${riscadas ? `<button type="button" class="limpar" data-limpar>Apagar riscadas (${riscadas})</button>` : ""}
         <input class="novo" data-novo placeholder="+ adicionar" enterkeyhint="done">
       </section>`;
     }).join("") + `</div>`;
@@ -145,8 +147,7 @@
     const li = t.closest("[data-item]");
     if (t.closest("[data-marcar]") && li) {
       const i = item(li.dataset.item);
-      i.feito = true; i.feitoEm = Date.now(); salvar(); render();
-      aviso("Feito ✓", () => { i.feito = false; salvar(); render(); });
+      i.feito = !i.feito; i.feitoEm = i.feito ? Date.now() : null; salvar(); render();
       return;
     }
     const tb = t.closest("[data-tirar-balao]");
@@ -162,6 +163,15 @@
     if (t.closest("[data-novo-projeto]")) return editarProjeto();
     if (t.closest("[data-reativar]")) { projeto(t.dataset.reativar).status = "ativo"; salvar(); render(); return; }
     if (t.closest("[data-mais]")) return mais();
+    if (t.closest("[data-limpar]")) {
+      const pid = t.closest("[data-projeto]").dataset.projeto;
+      const feitas = dados.itens.filter((i) => i.feito && i.projetoIds.includes(pid));
+      if (!feitas.length || !confirm(`Apagar ${feitas.length} tarefa(s) riscada(s) de ${projeto(pid).nome}?`)) return;
+      // Se a tarefa também está em outro projeto, sai só deste.
+      feitas.forEach((i) => { i.projetoIds = i.projetoIds.filter((x) => x !== pid); });
+      dados.itens = dados.itens.filter((i) => i.projetoIds.length);
+      salvar(); render(); return;
+    }
     const resumo = t.closest("[data-resumo]");
     if (resumo) {
       if (ignorarResumo) { ignorarResumo = false; return; }
@@ -581,6 +591,11 @@
   window.addEventListener("pointerup", (e) => soltar(e, false));
   window.addEventListener("pointercancel", (e) => soltar(e, true));
   barra.addEventListener("contextmenu", (e) => e.preventDefault());
+  // No computador, a rodinha do mouse rola a barra para o lado.
+  barra.addEventListener("wheel", (e) => {
+    if (barra.scrollWidth <= barra.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    e.preventDefault(); barra.scrollLeft += e.deltaY;
+  }, { passive: false });
   barra.addEventListener("click", (e) => { if (e.target.closest("[data-editar-baloes]")) editarBaloes(); });
 
   function editarBaloes() {

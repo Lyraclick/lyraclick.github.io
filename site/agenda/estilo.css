@@ -148,3 +148,16 @@ footer .colar { text-decoration: none; background: var(--tinta); color: var(--pa
 }
 @media (prefers-reduced-motion: reduce) { .modo-baloes .projeto { animation: none; } }
 .aviso[hidden] { display: none; }
+
+/* Tarefa feita: fica riscada até você apagar */
+.item.feito .texto { text-decoration: line-through; text-decoration-color: var(--tinta-2); color: var(--tinta-2); }
+.item.feito .texto .balao, .item.feito .texto .data { opacity: .5; }
+.item.feito .check { background: var(--cor); color: #fff; font-size: 13px; font-weight: 700; line-height: 1; display: grid; place-items: center; }
+.limpar { border: 0; background: none; color: var(--tinta-2); font-size: 13px; text-decoration: underline; cursor: pointer; padding: 6px 0 0; }
+
+/* Barra de balões: no computador quebra em linhas (sem corte); no celular desliza para o lado */
+.barra::after { content: ""; flex: 0 0 6px; }
+@media (min-width: 600px), (hover: hover) and (pointer: fine) {
+  .barra { flex-wrap: wrap; overflow: visible; }
+  .barra::after { display: none; }
+}
