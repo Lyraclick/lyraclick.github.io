@@ -107,3 +107,35 @@ footer .colar { text-decoration: none; background: var(--tinta); color: var(--pa
 .topo-linha { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .nuvem { font-size: 12px; color: var(--tinta-2); }
 .nuvem.erro, .nuvem.senha { color: var(--perigo); font-weight: 600; }
+
+/* Botão de vista e alças */
+.topo-titulo { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.btn-vista { border: 1px solid var(--linha); background: var(--cartao); color: var(--tinta); border-radius: 99px; padding: 7px 14px; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: var(--sombra); }
+.projeto .cab { display: flex; justify-content: space-between; align-items: center; }
+.alca { flex: 0 0 auto; color: var(--tinta-2); opacity: .45; font-size: 16px; letter-spacing: -3px; padding: 2px 6px 2px 10px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.projeto .cab .alca { font-size: 18px; }
+.pegando { position: relative; z-index: 5; background: var(--cartao); box-shadow: 0 10px 24px rgba(0,0,0,.18); border-radius: 12px; }
+.item.pegando { transform: scale(1.02); }
+.projeto.pegando { opacity: .95; transform: scale(.98); }
+
+/* Modo balões: as tarefas de cada projeto viram bolhas flutuantes */
+.modo-baloes .projeto ul { display: flex; flex-wrap: wrap; gap: 10px; padding: 8px 0 10px; }
+.modo-baloes .projeto .item {
+  border: 0; padding: 9px 16px 9px 9px; border-radius: 999px; align-items: center; gap: 8px; max-width: 100%;
+  background: color-mix(in srgb, var(--cor) 16%, var(--cartao));
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--cor) 25%, transparent);
+  animation: flutuar var(--dur, 5s) ease-in-out var(--atraso, 0s) infinite;
+}
+.modo-baloes .projeto .item .check { flex-basis: 20px; width: 20px; height: 20px; margin: 0; background: var(--cartao); }
+.modo-baloes .projeto .item .nota, .modo-baloes .projeto .item .tag, .modo-baloes .projeto .alca { display: none; }
+.modo-baloes .projeto .item .texto { font-weight: 500; }
+.modo-baloes .projeto .item .balao { font-size: 10px; padding: 1px 6px; }
+.modo-baloes .projeto .item .balao .x { display: none; }
+.modo-baloes .projeto .item.alvo { outline: 3px dashed var(--cor); outline-offset: 2px; background: color-mix(in srgb, var(--cor) 30%, var(--cartao)); }
+@keyframes flutuar {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  33% { transform: translateY(-5px) rotate(-.6deg); }
+  66% { transform: translateY(3px) rotate(.5deg); }
+}
+@media (prefers-reduced-motion: reduce) { .modo-baloes .projeto .item { animation: none; } }
+.aviso[hidden] { display: none; }
