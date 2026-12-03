@@ -72,7 +72,8 @@
     const outros = i.projetoIds.filter((id) => id !== contexto).map(projeto).filter(Boolean);
     const atras = i.data && diasAte(i.data) < 0;
     const cor = (projeto(contexto) || {}).cor || corDe(i);
-    return `<li class="item" data-item="${esc(i.id)}" style="--cor:${esc(cor)}">
+    const n = (parseInt(i.id.slice(-3), 36) || 0) % 7; // cada balão flutua num ritmo diferente
+    return `<li class="item" data-item="${esc(i.id)}" style="--cor:${esc(cor)};--atraso:${-n * 0.7}s;--dur:${4 + (n % 3)}s">
       <button class="check" data-marcar aria-label="Marcar como feito"></button>
       <span class="texto" data-abrir>${esc(i.titulo)}
         ${i.data ? `<span class="data ${atras ? "atras" : ""}">${esc(quando(i.data))}</span>` : ""}
@@ -80,8 +81,11 @@
         ${outros.map((p) => `<span class="tag" style="--cor:${esc(p.cor)}">${esc(p.nome)}</span>`).join("")}
         ${i.notas ? `<span class="nota">${esc(i.notas)}</span>` : ""}
       </span>
+      <span class="alca" data-alca aria-label="Arrastar para mudar a ordem">⋮⋮</span>
     </li>`;
   }
+
+  const posicao = (i) => (typeof i.ordem === "number" ? i.ordem : i.criado || 0);
 
   function render() {
     const d = new Date();
@@ -110,9 +114,9 @@
 
     html += ativos.map((p) => {
       const lista = pend.filter((i) => i.projetoIds.includes(p.id))
-        .sort((a, b) => (a.data || "9999").localeCompare(b.data || "9999") || (a.criado || 0) - (b.criado || 0));
+        .sort((a, b) => posicao(a) - posicao(b));
       return `<section class="projeto" style="--cor:${esc(p.cor)}" data-projeto="${esc(p.id)}">
-        <h2 data-editar-projeto>${esc(p.nome)}</h2>
+        <div class="cab"><h2 data-editar-projeto>${esc(p.nome)}</h2><span class="alca" data-alca-projeto aria-label="Arrastar para mudar a ordem do projeto">⋮⋮</span></div>
         <input class="parei" data-parei value="${esc(p.ondeParei)}" placeholder="Onde parei…" enterkeyhint="done">
         <ul>${lista.map((i) => linha(i, p.id)).join("")}</ul>
         <input class="novo" data-novo placeholder="+ adicionar" enterkeyhint="done">
@@ -162,7 +166,7 @@
     if (ev.target.matches("[data-novo]")) {
       const titulo = ev.target.value.trim();
       if (!titulo) return;
-      dados.itens.push({ id: novoId(), projetoIds: [sec.dataset.projeto], baloes: [], titulo, data: "", notas: "", feito: false, criado: Date.now() });
+      dados.itens.push({ id: novoId(), projetoIds: [sec.dataset.projeto], baloes: [], ordem: Date.now(), titulo, data: "", notas: "", feito: false, criado: Date.now() });
       salvar(); render();
       const de = app.querySelector(`[data-projeto="${sec.dataset.projeto}"] [data-novo]`);
       if (de) de.focus(); // continua escrevendo a próxima
@@ -351,6 +355,84 @@
     return n;
   }
 
+  // ---------- Ver como lista ou como balões ----------
+  const CHAVE_VISTA = "minha-agenda-vista";
+  const botaoVista = $("#btn-vista");
+  function aplicarVista(modo, animar) {
+    const els = animar ? [...app.querySelectorAll(".projeto [data-item]")] : [];
+    const antes = new Map(els.map((el) => [el, el.getBoundingClientRect()]));
+    document.body.classList.toggle("modo-baloes", modo === "baloes");
+    botaoVista.textContent = modo === "baloes" ? "☰ Lista" : "◌ Balões";
+    botaoVista.setAttribute("aria-pressed", modo === "baloes");
+    localStorage.setItem(CHAVE_VISTA, modo);
+    if (!animar || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Cada tarefa desliza da posição antiga para a nova.
+    els.forEach((el) => {
+      const a = antes.get(el), b = el.getBoundingClientRect();
+      if (!a || !b.width) return;
+      el.animate([
+        { transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})` },
+        { transform: "none" },
+      ], { duration: 450, easing: "cubic-bezier(.2,.8,.2,1)" });
+    });
+  }
+  botaoVista.addEventListener("click", () => aplicarVista(document.body.classList.contains("modo-baloes") ? "lista" : "baloes", true));
+  aplicarVista(localStorage.getItem(CHAVE_VISTA) || "lista", false);
+
+  // ---------- Mudar a ordem (alça ⋮⋮) ----------
+  let reordem = null;
+  app.addEventListener("pointerdown", (e) => {
+    const alca = e.target.closest("[data-alca], [data-alca-projeto]");
+    if (!alca) return;
+    e.preventDefault();
+    const deProjeto = alca.hasAttribute("data-alca-projeto");
+    const el = deProjeto ? alca.closest(".projeto") : alca.closest("[data-item]");
+    const lista = deProjeto ? app : el.parentElement;
+    const irmaos = () => [...lista.children].filter((x) => (deProjeto ? x.matches(".projeto") : x.matches("[data-item]")));
+    reordem = { el, lista, irmaos, deProjeto, y0: e.clientY, y: e.clientY, mudou: false };
+    el.classList.add("pegando");
+    document.body.classList.add("arrastando");
+    if (navigator.vibrate) navigator.vibrate(10);
+    requestAnimationFrame(rolarReordem);
+  });
+  function rolarReordem() {
+    if (!reordem) return;
+    const h = window.innerHeight, topo = barra.getBoundingClientRect().bottom;
+    if (reordem.y > h - 70) window.scrollBy(0, 10);
+    else if (reordem.y < topo + 40) window.scrollBy(0, -10);
+    moverReordem();
+    requestAnimationFrame(rolarReordem);
+  }
+  function moverReordem() {
+    const { el, lista, irmaos, y } = reordem;
+    for (const outro of irmaos()) {
+      if (outro === el) continue;
+      const r = outro.getBoundingClientRect();
+      const meio = r.top + r.height / 2;
+      const elR = el.getBoundingClientRect();
+      if (y < meio && elR.top > r.top) { lista.insertBefore(el, outro); reordem.mudou = true; break; }
+      if (y > meio && elR.top < r.top) { lista.insertBefore(el, outro.nextSibling); reordem.mudou = true; break; }
+    }
+  }
+  window.addEventListener("pointermove", (e) => { if (reordem) { e.preventDefault(); reordem.y = e.clientY; moverReordem(); } }, { passive: false });
+  function soltarReordem() {
+    if (!reordem) return;
+    const { el, irmaos, deProjeto, mudou } = reordem;
+    reordem = null;
+    el.classList.remove("pegando"); document.body.classList.remove("arrastando");
+    if (!mudou) return;
+    const ids = irmaos().map((x) => (deProjeto ? x.dataset.projeto : x.dataset.item));
+    if (deProjeto) {
+      const ativos = ids.map(projeto).filter(Boolean);
+      dados.projetos = [...ativos, ...dados.projetos.filter((p) => !ids.includes(p.id))];
+    } else {
+      ids.forEach((id, k) => { const i = item(id); if (i) i.ordem = k; });
+    }
+    salvar(); render();
+  }
+  window.addEventListener("pointerup", soltarReordem);
+  window.addEventListener("pointercancel", soltarReordem);
+
   // ---------- Balões: arrastar ----------
   const barra = $("#barra");
   let arraste = null, ignorarClique = false;
@@ -509,7 +591,8 @@
     ["projetos", "itens", "baloes"].forEach((k) => {
       const mapa = (l) => new Map((l || []).map((x) => [x.id, x]));
       const B = mapa(antes && antes[k]), L = mapa(local[k]), R = mapa(remoto[k]);
-      const ids = [...new Set([...R.keys(), ...L.keys()])];
+      const ordemMudou = JSON.stringify([...L.keys()]) !== JSON.stringify([...B.keys()]);
+      const ids = ordemMudou ? [...new Set([...L.keys(), ...R.keys()])] : [...new Set([...R.keys(), ...L.keys()])];
       const t = (x) => (x ? JSON.stringify(x) : null);
       res[k] = ids.map((id) => {
         const b = B.get(id), l = L.get(id), r = R.get(id);
