@@ -115,15 +115,9 @@
       const todas = dados.itens.filter((i) => i.projetoIds.includes(p.id)).sort((a, b) => posicao(a) - posicao(b));
       const lista = todas.filter((i) => !i.feito);
       const riscadas = todas.length - lista.length;
-      const n = (parseInt(p.id.slice(-3), 36) || 0) % 7; // cada balão flutua num ritmo diferente
-      const tam = 112 + Math.min(lista.length, 6) * 12;   // mais tarefas, balão maior
-      const atras = lista.some((i) => i.data && diasAte(i.data) < 0);
-      return `<section class="projeto" style="--cor:${esc(p.cor)};--tam:${tam}px;--atraso:${-n * 0.8}s;--dur:${5 + (n % 3)}s" data-projeto="${esc(p.id)}">
-        <button type="button" class="resumo" data-resumo aria-label="${esc(p.nome)}: ${lista.length} tarefas">
-          <b>${esc(p.nome)}</b>
-          <span class="conta">${lista.length ? `${lista.length} tarefa${lista.length === 1 ? "" : "s"}` : "nada pendente"}${atras ? ` · <i>atrasada</i>` : ""}</span>
-          ${p.ondeParei ? `<span class="parei-mini">${esc(p.ondeParei)}</span>` : ""}
-        </button>
+      const n = (parseInt(p.id.slice(-3), 36) || 0) % 7;
+      const giro = ((n - 3) * 0.5).toFixed(1); // solto, cada cartão fica um pouco torto
+      return `<section class="projeto" style="--cor:${esc(p.cor)};--giro:${giro}deg" data-projeto="${esc(p.id)}">
         <div class="cab"><h2 data-editar-projeto>${esc(p.nome)}</h2><span class="alca" data-alca-projeto aria-label="Arrastar para mudar a ordem do projeto">≡</span></div>
         <input class="parei" data-parei value="${esc(p.ondeParei)}" placeholder="Onde parei…" enterkeyhint="done">
         <ul>${todas.map((i) => linha(i, p.id)).join("")}</ul>
@@ -139,11 +133,13 @@
       <button data-mais>Cópia de segurança e mais</button>
     </footer>`;
     app.innerHTML = html;
+    posicionarQuadro();
   }
 
   // ---------- Ações na tela ----------
   app.addEventListener("click", (ev) => {
     const t = ev.target;
+    if (cartaoArrastado) { cartaoArrastado = false; return; } // foi o fim de um arraste, não um toque
     const li = t.closest("[data-item]");
     if (t.closest("[data-marcar]") && li) {
       const i = item(li.dataset.item);
@@ -171,14 +167,6 @@
       feitas.forEach((i) => { i.projetoIds = i.projetoIds.filter((x) => x !== pid); });
       dados.itens = dados.itens.filter((i) => i.projetoIds.length);
       salvar(); render(); return;
-    }
-    const resumo = t.closest("[data-resumo]");
-    if (resumo) {
-      if (ignorarResumo) { ignorarResumo = false; return; }
-      const sec = resumo.closest(".projeto");
-      aplicarVista("lista", true);
-      setTimeout(() => sec.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
-      return;
     }
     if (t.closest("[data-colar]")) return colarRapido();
   });
@@ -380,54 +368,141 @@
     return n;
   }
 
-  // ---------- Ver como lista ou como balões ----------
-  const CHAVE_VISTA = "minha-agenda-vista";
+  // ---------- Ver como lista ou com os cartões soltos ----------
+  const CHAVE_VISTA = "minha-agenda-vista", CHAVE_QUADRO = "minha-agenda-quadro";
   const botaoVista = $("#btn-vista");
+  let quadro = lerJSON(CHAVE_QUADRO) || {}; // posição de cada cartão solto neste aparelho: { id: {x, y, z} }
+  const modoSolto = () => document.body.classList.contains("modo-solto");
   function aplicarVista(modo, animar) {
     const els = animar ? [...app.querySelectorAll(".projeto")] : [];
     const antes = new Map(els.map((el) => [el, el.getBoundingClientRect()]));
-    document.body.classList.toggle("modo-baloes", modo === "baloes");
-    botaoVista.textContent = modo === "baloes" ? "☰ Lista" : "◌ Balões";
-    botaoVista.setAttribute("aria-pressed", modo === "baloes");
+    document.body.classList.toggle("modo-solto", modo === "solto");
+    botaoVista.textContent = modo === "solto" ? "☰ Lista" : "✦ Soltar";
+    botaoVista.setAttribute("aria-pressed", modo === "solto");
     localStorage.setItem(CHAVE_VISTA, modo);
+    posicionarQuadro();
     if (!animar || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    // Cada projeto encolhe/cresce da forma antiga para a nova.
+    // Cada cartão desliza da posição antiga para a nova.
     els.forEach((el) => {
       const a = antes.get(el), b = el.getBoundingClientRect();
       if (!a || !b.width) return;
-      el.animate([
-        { transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})`, transformOrigin: "0 0" },
-        { transform: "none", transformOrigin: "0 0" },
-      ], { duration: 500, easing: "cubic-bezier(.2,.8,.2,1)" });
+      el.animate([{ translate: `${a.left - b.left}px ${a.top - b.top}px` }, { translate: "0 0" }], { duration: 500, easing: "cubic-bezier(.2,.8,.2,1)" });
     });
   }
-  botaoVista.addEventListener("click", () => aplicarVista(document.body.classList.contains("modo-baloes") ? "lista" : "baloes", true));
-  aplicarVista(localStorage.getItem(CHAVE_VISTA) || "lista", false);
 
-  // ---------- Mudar a ordem (alça ⋮⋮) ----------
-  let reordem = null, segurando = null, ignorarResumo = false;
-  const modoBaloes = () => document.body.classList.contains("modo-baloes");
+  // Coloca cada cartão no lugar dele. Quem ainda não tem lugar vai para baixo, em colunas.
+  function posicionarQuadro() {
+    const cont = app.querySelector(".projetos");
+    if (!cont) return;
+    const cards = [...cont.querySelectorAll(".projeto")];
+    if (!modoSolto()) {
+      cont.style.height = "";
+      cards.forEach((c) => { c.style.left = c.style.top = c.style.width = c.style.zIndex = ""; });
+      return;
+    }
+    const W = cont.clientWidth, gap = 16;
+    const cw = Math.round(Math.min(330, W * 0.88));
+    const cols = Math.max(1, Math.floor((W + gap) / (cw + gap)));
+    const margem = Math.max(0, (W - cols * cw - (cols - 1) * gap) / 2);
+    cards.forEach((c) => { c.style.width = cw + "px"; });
+    let fundo = 0, novo = false;
+    const sem = [];
+    cards.forEach((c) => {
+      const pos = quadro[c.dataset.projeto];
+      if (!pos) { sem.push(c); return; }
+      pos.x = Math.max(0, Math.min(pos.x, W - cw));
+      c.style.left = pos.x + "px"; c.style.top = pos.y + "px"; c.style.zIndex = pos.z || 1;
+      fundo = Math.max(fundo, pos.y + c.offsetHeight + gap);
+    });
+    const alturas = Array(cols).fill(fundo);
+    sem.forEach((c, k) => {
+      const col = alturas.indexOf(Math.min(...alturas));
+      const solto = cols === 1 ? ((k % 3) - 1) * (W - cw) / 2 : 0; // no celular, um pouco para os lados
+      const pos = { x: Math.round(margem + col * (cw + gap) + solto + (W - cw) / 2 * (cols === 1 ? 1 : 0)), y: alturas[col], z: 1 };
+      pos.x = Math.max(0, Math.min(pos.x, W - cw));
+      quadro[c.dataset.projeto] = pos; novo = true;
+      c.style.left = pos.x + "px"; c.style.top = pos.y + "px"; c.style.zIndex = 1;
+      alturas[col] += c.offsetHeight + gap;
+    });
+    fundo = Math.max(fundo, ...alturas);
+    cont.style.height = fundo + 60 + "px";
+    if (novo) localStorage.setItem(CHAVE_QUADRO, JSON.stringify(quadro));
+  }
+  window.addEventListener("resize", () => posicionarQuadro());
+
+  // Arrastar um cartão solto pelo topo dele (nome do projeto).
+  let cartao = null, cartaoArrastado = false;
+  app.addEventListener("pointerdown", (e) => {
+    if (!modoSolto() || e.button > 0) return;
+    const card = e.target.closest(".projeto");
+    if (!card || !(e.target.closest(".cab") || e.target === card)) return;
+    const pos = quadro[card.dataset.projeto] || { x: 0, y: 0 };
+    cartao = { card, id: card.dataset.projeto, x0: e.clientX, y0: e.clientY + scrollY, ox: pos.x, oy: pos.y, x: e.clientX, y: e.clientY, ativo: false };
+  });
+  function moverCartao() {
+    const c = cartao, cont = c.card.parentElement;
+    const W = cont.clientWidth, cw = c.card.offsetWidth;
+    const x = Math.max(0, Math.min(c.ox + c.x - c.x0, W - cw));
+    const y = Math.max(0, c.oy + c.y + scrollY - c.y0);
+    quadro[c.id] = Object.assign(quadro[c.id] || {}, { x: Math.round(x), y: Math.round(y) });
+    c.card.style.left = x + "px"; c.card.style.top = y + "px";
+    const alt = y + c.card.offsetHeight + 60;
+    if (alt > cont.offsetHeight) cont.style.height = alt + "px";
+  }
+  function rolarCartao() {
+    if (!cartao || !cartao.ativo) return;
+    const h = window.innerHeight, topo = barra.getBoundingClientRect().bottom;
+    if (cartao.y > h - 60) window.scrollBy(0, 12);
+    else if (cartao.y < topo + 30 && scrollY > 0) window.scrollBy(0, -12);
+    moverCartao();
+    requestAnimationFrame(rolarCartao);
+  }
+  window.addEventListener("pointermove", (e) => {
+    if (!cartao) return;
+    cartao.x = e.clientX; cartao.y = e.clientY;
+    if (!cartao.ativo) {
+      if (Math.hypot(e.clientX - cartao.x0, e.clientY + scrollY - cartao.y0) < 6) return;
+      cartao.ativo = true;
+      const z = Math.max(1, ...Object.values(quadro).map((p) => p.z || 1)) + 1; // vem para a frente
+      quadro[cartao.id] = Object.assign(quadro[cartao.id] || {}, { z });
+      cartao.card.style.zIndex = z;
+      cartao.card.classList.add("no-ar"); document.body.classList.add("arrastando");
+      requestAnimationFrame(rolarCartao);
+    }
+    e.preventDefault();
+    moverCartao();
+  }, { passive: false });
+  function soltarCartao() {
+    if (!cartao) return;
+    const c = cartao; cartao = null;
+    if (!c.ativo) return;
+    cartaoArrastado = true; setTimeout(() => (cartaoArrastado = false), 60);
+    c.card.classList.remove("no-ar"); document.body.classList.remove("arrastando");
+    localStorage.setItem(CHAVE_QUADRO, JSON.stringify(quadro));
+  }
+  window.addEventListener("pointerup", soltarCartao);
+  window.addEventListener("pointercancel", soltarCartao);
+  window.addEventListener("touchmove", (e) => { if (cartao && cartao.ativo) e.preventDefault(); }, { passive: false });
+
+  botaoVista.addEventListener("click", () => aplicarVista(modoSolto() ? "lista" : "solto", true));
+
+  // ---------- Mudar a ordem (alça ≡) ----------
+  let reordem = null;
   function pegar(el, deProjeto, e) {
     const lista = el.parentElement;
     const irmaos = () => [...lista.children].filter((x) => (deProjeto ? x.matches(".projeto") : x.matches("[data-item]")));
-    reordem = { el, lista, irmaos, deProjeto, x: e.clientX, y: e.clientY, mudou: false, solto: deProjeto && modoBaloes() };
+    reordem = { el, lista, irmaos, deProjeto, x: e.clientX, y: e.clientY, mudou: false };
     el.classList.add("pegando");
     document.body.classList.add("arrastando");
     if (navigator.vibrate) navigator.vibrate(10);
     requestAnimationFrame(rolarReordem);
   }
   app.addEventListener("pointerdown", (e) => {
-    // Balão de projeto: segurar um instante para arrastar (tocar rápido abre o projeto).
-    const resumo = e.target.closest("[data-resumo]");
-    if (resumo && modoBaloes()) {
-      const el = resumo.closest(".projeto");
-      segurando = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { segurando = null; ignorarResumo = true; pegar(el, true, e); }, 350) };
-      return;
-    }
     const alca = e.target.closest("[data-alca], [data-alca-projeto]");
     if (!alca) return;
     e.preventDefault();
     const deProjeto = alca.hasAttribute("data-alca-projeto");
+    if (deProjeto && modoSolto()) return; // solto, o cartão é arrastado inteiro
     pegar(deProjeto ? alca.closest(".projeto") : alca.closest("[data-item]"), deProjeto, e);
   });
   // Enquanto arrasta, a página não rola com o dedo (só sozinha, perto das bordas).
@@ -441,17 +516,7 @@
     requestAnimationFrame(rolarReordem);
   }
   function moverReordem() {
-    const { el, lista, irmaos, x, y } = reordem;
-    if (reordem.solto) {
-      // Balões em grade: troca com o balão que está debaixo do dedo.
-      const todos = irmaos();
-      const outro = todos.find((o) => { if (o === el) return false; const r = o.getBoundingClientRect(); return x > r.left && x < r.right && y > r.top && y < r.bottom; });
-      if (outro) {
-        lista.insertBefore(el, todos.indexOf(el) < todos.indexOf(outro) ? outro.nextSibling : outro);
-        reordem.mudou = true;
-      }
-      return;
-    }
+    const { el, lista, irmaos, y } = reordem;
     for (const outro of irmaos()) {
       if (outro === el) continue;
       const r = outro.getBoundingClientRect();
@@ -462,13 +527,10 @@
     }
   }
   window.addEventListener("pointermove", (e) => {
-    if (segurando && Math.hypot(e.clientX - segurando.x, e.clientY - segurando.y) > 10) { clearTimeout(segurando.timer); segurando = null; }
     if (reordem) { e.preventDefault(); reordem.x = e.clientX; reordem.y = e.clientY; moverReordem(); }
   }, { passive: false });
   function soltarReordem() {
-    if (segurando) { clearTimeout(segurando.timer); segurando = null; }
     if (!reordem) return;
-    if (reordem.solto) setTimeout(() => (ignorarResumo = false), 60);
     const { el, irmaos, deProjeto, mudou } = reordem;
     reordem = null;
     el.classList.remove("pegando"); document.body.classList.remove("arrastando");
@@ -749,6 +811,7 @@
     sincronizar();
   });
   render();
+  { const v = localStorage.getItem(CHAVE_VISTA); aplicarVista(v === "solto" || v === "baloes" ? "solto" : "lista", false); }
   importarDoLink();
   if (sync) { estadoNuvem("indo"); sincronizar(); }
   window.addEventListener("hashchange", importarDoLink);
