@@ -99,7 +99,7 @@ Depois é só atualizar o `dados.js`.
 
 - Fica em `lyraclick.github.io/agenda/`. Arquivos em `site/agenda/`.
 - Uma tela só: em cima as tarefas que têm data; embaixo um cartão por projeto, com "onde parei" e a lista. Toque na bolinha para marcar como feito, escreva em "+ adicionar" para criar. Toque numa tarefa para pôr data, anotação ou colocá-la em mais de um projeto. Toque no nome do projeto para renomear, arquivar ou apagar.
-- Balões coloridos no topo (Editar, Gravar, Postar…): arraste um balão para uma tarefa para marcá-la, ou para o espaço vazio de um projeto para criar uma tarefa com aquele nome. Para tirar: toque no balão da tarefa (tem um ×) ou arraste-o para fora; arrastar para outra tarefa muda o balão de lugar. O ✎ no fim da barra cria, renomeia, troca a cor e apaga balões.
+- Balões coloridos no topo (Editar, Gravar, Postar…): arraste um balão para uma tarefa para marcá-la, ou para o espaço vazio de um projeto para criar uma tarefa com aquele nome. Para tirar: toque na tarefa (ou no balão dela) e desmarque o balão no menu. Os balões de uma tarefa não se arrastam, para não sumirem ao rolar a página. O ✎ no fim da barra cria, renomeia, troca a cor e apaga balões.
 - Link que já adiciona tarefas: `lyraclick.github.io/agenda/#importar=<bloco em base64>`. O Claude pode gerar esse link; o que vem depois do # não vai para o servidor.
 - Sincronizar celular e computador: a ponte do Google em `ferramentas/agenda/` (passo a passo em `ferramentas/agenda/COMO-INSTALAR.md`). Sem a ponte, os dados ficam **só no aparelho** (no navegador), não no GitHub. No rodapé: "Colar do Claude" e "Cópia de segurança".
 - Se mudar `app.js` ou `estilo.css`, troque o `?v=` no `site/agenda/index.html` e no `site/agenda/sw.js`.
