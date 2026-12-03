@@ -29,7 +29,8 @@
     const p = (nome, cor) => ({ id: novoId(), nome, cor, status: "ativo", ondeParei: "" });
     return normalizar({ versao: 2, projetos: [p("Tamires", CORES[0]), p("Aya", CORES[1]), p("Professor de História", CORES[2]), p("Professor de Literatura", CORES[3])], itens: [] });
   }
-  function salvar() { localStorage.setItem(CHAVE, JSON.stringify(dados)); }
+  function salvarLocal() { localStorage.setItem(CHAVE, JSON.stringify(dados)); }
+  function salvar() { salvarLocal(); agendarSync(); }
   const projeto = (id) => dados.projetos.find((p) => p.id === id);
   const item = (id) => dados.itens.find((i) => i.id === id);
   const balao = (id) => dados.baloes.find((b) => b.id === id);
@@ -243,7 +244,17 @@
   }
 
   function mais() {
+    const nuvem = sync
+      ? `<p class="dica">Ligada ✓ — celular e computador ficam iguais.</p>
+         <div class="acoes"><button class="btn" value="sync-agora" formnovalidate>Sincronizar agora</button>
+         <button class="btn perigo" value="desligar" formnovalidate>Desligar neste aparelho</button></div>`
+      : `<p class="dica">Para usar no celular e no computador. Veja como criar a ponte em <b>ferramentas/agenda/COMO-INSTALAR.md</b> (ou peça ao Claude).</p>
+         <label class="campo">Link da ponte (termina em /exec)<input name="url" type="url" placeholder="https://script.google.com/macros/s/…/exec"></label>
+         <label class="campo">Senha<input name="senha" type="password" autocomplete="current-password"></label>
+         <div class="acoes"><span></span><button class="btn forte" value="ligar" formnovalidate>Ligar</button></div>`;
     janela(`
+      <h2>Sincronizar (celular + computador)</h2>
+      ${nuvem}
       <h2>Colar do Claude</h2>
       <p class="dica">Cole aqui o link ou o bloco que o Claude mandou.</p>
       <textarea name="texto" placeholder="https://lyraclick.github.io/agenda/#importar=…"></textarea>
@@ -252,6 +263,12 @@
       <p class="dica">Fica tudo só neste celular. Baixe uma cópia de vez em quando.</p>
       <div class="acoes"><button class="btn" value="baixar" formnovalidate>Baixar cópia</button>
         <label class="btn">Restaurar<input type="file" accept=".json,application/json" id="arquivo" hidden></label></div>`, (fd, b) => {
+      if (b === "ligar") { ligarNuvem(String(fd.get("url") || "").trim(), String(fd.get("senha") || "")); return false; }
+      if (b === "sync-agora") { sincronizar(); return; }
+      if (b === "desligar") {
+        if (!confirm("Desligar a sincronização neste aparelho? A agenda continua aqui, só para de atualizar com os outros.")) return false;
+        sync = null; base = null; localStorage.removeItem(CHAVE_SYNC); localStorage.removeItem(CHAVE_BASE); estadoNuvem(""); return;
+      }
       if (b === "baixar") {
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([JSON.stringify(dados, null, 2)], { type: "application/json" }));
@@ -450,6 +467,105 @@
     });
   }
 
+  // ---------- Sincronizar (ponte no Google: ferramentas/agenda/Codigo.gs) ----------
+  const CHAVE_SYNC = "minha-agenda-sync", CHAVE_BASE = "minha-agenda-base";
+  let sync = lerJSON(CHAVE_SYNC);   // { url, senha }
+  let base = lerJSON(CHAVE_BASE);   // { atualizado, dados }: a última versão igual nos dois lados
+  let timerSync = null, sincronizando = false, deNovo = false, renderPendente = false;
+  function lerJSON(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+  function definirBase(atualizado, d) { base = { atualizado, dados: JSON.parse(JSON.stringify(d)) }; localStorage.setItem(CHAVE_BASE, JSON.stringify(base)); }
+
+  function estadoNuvem(e) {
+    const el = $("#nuvem"); if (!el) return;
+    const txt = { ok: "☁ sincronizado", indo: "☁ salvando…", erro: "⚠ sem conexão", senha: "⚠ senha errada" }[e] || "";
+    el.textContent = txt; el.className = "nuvem " + (e || "");
+  }
+  function agendarSync(ms = 1200) {
+    if (!sync) return;
+    clearTimeout(timerSync); timerSync = setTimeout(sincronizar, ms);
+    estadoNuvem("indo");
+  }
+  async function pedir(corpo) {
+    // Texto simples: o navegador não precisa pedir licença antes (o Google não responderia).
+    const r = await fetch(sync.url, { method: "POST", body: JSON.stringify(Object.assign({ senha: sync.senha }, corpo)), redirect: "follow" });
+    return r.json();
+  }
+  const editando = () => dlg.open || (document.activeElement && app.contains(document.activeElement) && document.activeElement.matches("input, textarea"));
+  function redesenhar() { if (editando()) renderPendente = true; else render(); }
+
+  // Junta duas versões a partir da última comum: o que só um lado mudou, vale; se os dois mudaram, vale este aparelho.
+  function juntar(antes, local, remoto) {
+    const res = Object.assign({}, remoto, local);
+    ["projetos", "itens", "baloes"].forEach((k) => {
+      const mapa = (l) => new Map((l || []).map((x) => [x.id, x]));
+      const B = mapa(antes && antes[k]), L = mapa(local[k]), R = mapa(remoto[k]);
+      const ids = [...new Set([...R.keys(), ...L.keys()])];
+      const t = (x) => (x ? JSON.stringify(x) : null);
+      res[k] = ids.map((id) => {
+        const b = B.get(id), l = L.get(id), r = R.get(id);
+        return t(l) !== t(b) ? l : r;
+      }).filter(Boolean);
+    });
+    return normalizar(res);
+  }
+
+  async function sincronizar() {
+    if (!sync) return;
+    if (sincronizando) { deNovo = true; return; }
+    if (editando()) { agendarSync(2500); return; } // não troca a agenda no meio de uma edição
+    sincronizando = true;
+    estadoNuvem("indo");
+    try {
+      const enviado = JSON.parse(JSON.stringify(dados));
+      const mudou = !base || JSON.stringify(enviado) !== JSON.stringify(base.dados);
+      if (!mudou) {
+        const r = await pedir({ acao: "ler" });
+        if (!r.ok) throw r;
+        if (r.atualizado && r.atualizado !== base.atualizado && r.dados) {
+          dados = juntar(enviado, dados, r.dados); salvarLocal(); definirBase(r.atualizado, r.dados); redesenhar();
+        }
+      } else {
+        let r = await pedir({ acao: "salvar", base: base ? base.atualizado : "", dados: enviado });
+        if (!r.ok && r.conflito) {
+          // Outro aparelho salvou antes: junta e tenta de novo.
+          const junto = juntar(base && base.dados, enviado, r.dados || { projetos: [], itens: [], baloes: [] });
+          r = await pedir({ acao: "salvar", base: r.atualizado, dados: junto });
+          if (!r.ok) throw r;
+          dados = juntar(enviado, dados, junto); salvarLocal(); definirBase(r.atualizado, junto); redesenhar();
+        } else if (!r.ok) throw r;
+        else definirBase(r.atualizado, enviado);
+      }
+      estadoNuvem("ok");
+    } catch (e) {
+      estadoNuvem(e && e.erro === "senha" ? "senha" : "erro");
+    } finally {
+      sincronizando = false;
+      if (deNovo) { deNovo = false; agendarSync(300); }
+    }
+  }
+
+  async function ligarNuvem(url, senha) {
+    if (!/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec$/.test(url)) { aviso("O link da ponte termina em /exec."); return; }
+    if (!senha) { aviso("Digite a senha."); return; }
+    sync = { url, senha };
+    let r;
+    try { r = await pedir({ acao: "ler" }); } catch (e) { sync = null; aviso("Não consegui falar com a ponte. Ela está publicada para “Qualquer pessoa”?"); return; }
+    if (!r.ok) { sync = null; aviso(r.erro === "senha" ? "Senha errada." : r.erro === "senha-nao-configurada" ? "Troque a SENHA no script e publique de novo." : "A ponte respondeu com erro."); return; }
+    const remotoTem = r.dados && r.dados.itens && r.dados.itens.length;
+    if (remotoTem && dados.itens.length) {
+      if (!confirm(`Já existe uma agenda na nuvem (${r.dados.itens.length} tarefas). Usar ela neste aparelho?\n\nOK: usar a da nuvem (a deste aparelho é trocada).\nCancelar: não ligar agora.`)) { sync = null; return; }
+    }
+    localStorage.setItem(CHAVE_SYNC, JSON.stringify(sync));
+    if (remotoTem) { dados = normalizar(r.dados); salvarLocal(); definirBase(r.atualizado, r.dados); }
+    else { base = { atualizado: r.atualizado || "", dados: { projetos: [], itens: [], baloes: [] } }; }
+    dlg.close(); render(); aviso("Sincronização ligada ✓");
+    sincronizar();
+  }
+
+  dlg.addEventListener("close", () => { if (renderPendente) { renderPendente = false; render(); } });
+  app.addEventListener("focusout", () => setTimeout(() => { if (renderPendente && !editando()) { renderPendente = false; render(); } }, 250));
+  setInterval(() => { if (sync && !document.hidden) sincronizar(); }, 30000);
+
   // Lê o que foi copiado (o celular mostra "Colar"); se não der, abre a caixa para colar à mão.
   async function colarRapido() {
     let texto = "";
@@ -477,9 +593,14 @@
     } catch (e) { aviso("Esse link de importação veio quebrado."); }
   }
 
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && !dlg.open && !app.contains(document.activeElement)) render(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    if (!dlg.open && !app.contains(document.activeElement)) render();
+    sincronizar();
+  });
   render();
   importarDoLink();
+  if (sync) { estadoNuvem("indo"); sincronizar(); }
   window.addEventListener("hashchange", importarDoLink);
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 })();
