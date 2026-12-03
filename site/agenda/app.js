@@ -72,16 +72,15 @@
     const outros = i.projetoIds.filter((id) => id !== contexto).map(projeto).filter(Boolean);
     const atras = i.data && diasAte(i.data) < 0;
     const cor = (projeto(contexto) || {}).cor || corDe(i);
-    const n = (parseInt(i.id.slice(-3), 36) || 0) % 7; // cada balão flutua num ritmo diferente
-    return `<li class="item" data-item="${esc(i.id)}" style="--cor:${esc(cor)};--atraso:${-n * 0.7}s;--dur:${4 + (n % 3)}s">
-      <button class="check" data-marcar aria-label="Marcar como feito"></button>
+    return `<li class="item ${i.feito ? "feito" : ""}" data-item="${esc(i.id)}" style="--cor:${esc(cor)}">
+      <button class="check" data-marcar aria-label="${i.feito ? "Desmarcar" : "Marcar como feito"}">${i.feito ? "✓" : ""}</button>
       <span class="texto" data-abrir>${esc(i.titulo)}
         ${i.data ? `<span class="data ${atras ? "atras" : ""}">${esc(quando(i.data))}</span>` : ""}
         ${i.baloes.map(balao).filter(Boolean).map((b) => `<button type="button" class="balao" data-tirar-balao="${esc(b.id)}" style="--b:${esc(b.cor)}" aria-label="Tirar ${esc(b.nome)}">${esc(b.nome)}<span class="x">×</span></button>`).join("")}
         ${outros.map((p) => `<span class="tag" style="--cor:${esc(p.cor)}">${esc(p.nome)}</span>`).join("")}
         ${i.notas ? `<span class="nota">${esc(i.notas)}</span>` : ""}
       </span>
-      <span class="alca" data-alca aria-label="Arrastar para mudar a ordem">⋮⋮</span>
+      <span class="alca" data-alca aria-label="Arrastar para mudar a ordem">≡</span>
     </li>`;
   }
 
@@ -112,16 +111,26 @@
       }).join("")}</ul></section>`;
     }
 
-    html += ativos.map((p) => {
-      const lista = pend.filter((i) => i.projetoIds.includes(p.id))
-        .sort((a, b) => posicao(a) - posicao(b));
-      return `<section class="projeto" style="--cor:${esc(p.cor)}" data-projeto="${esc(p.id)}">
-        <div class="cab"><h2 data-editar-projeto>${esc(p.nome)}</h2><span class="alca" data-alca-projeto aria-label="Arrastar para mudar a ordem do projeto">⋮⋮</span></div>
+    html += `<div class="projetos">` + ativos.map((p) => {
+      const todas = dados.itens.filter((i) => i.projetoIds.includes(p.id)).sort((a, b) => posicao(a) - posicao(b));
+      const lista = todas.filter((i) => !i.feito);
+      const riscadas = todas.length - lista.length;
+      const n = (parseInt(p.id.slice(-3), 36) || 0) % 7; // cada balão flutua num ritmo diferente
+      const tam = 112 + Math.min(lista.length, 6) * 12;   // mais tarefas, balão maior
+      const atras = lista.some((i) => i.data && diasAte(i.data) < 0);
+      return `<section class="projeto" style="--cor:${esc(p.cor)};--tam:${tam}px;--atraso:${-n * 0.8}s;--dur:${5 + (n % 3)}s" data-projeto="${esc(p.id)}">
+        <button type="button" class="resumo" data-resumo aria-label="${esc(p.nome)}: ${lista.length} tarefas">
+          <b>${esc(p.nome)}</b>
+          <span class="conta">${lista.length ? `${lista.length} tarefa${lista.length === 1 ? "" : "s"}` : "nada pendente"}${atras ? ` · <i>atrasada</i>` : ""}</span>
+          ${p.ondeParei ? `<span class="parei-mini">${esc(p.ondeParei)}</span>` : ""}
+        </button>
+        <div class="cab"><h2 data-editar-projeto>${esc(p.nome)}</h2><span class="alca" data-alca-projeto aria-label="Arrastar para mudar a ordem do projeto">≡</span></div>
         <input class="parei" data-parei value="${esc(p.ondeParei)}" placeholder="Onde parei…" enterkeyhint="done">
-        <ul>${lista.map((i) => linha(i, p.id)).join("")}</ul>
+        <ul>${todas.map((i) => linha(i, p.id)).join("")}</ul>
+        ${riscadas ? `<button type="button" class="limpar" data-limpar>Apagar riscadas (${riscadas})</button>` : ""}
         <input class="novo" data-novo placeholder="+ adicionar" enterkeyhint="done">
       </section>`;
-    }).join("");
+    }).join("") + `</div>`;
 
     html += `<button class="btn-projeto" data-novo-projeto>+ Novo projeto</button>`;
     html += `<footer>
@@ -138,8 +147,7 @@
     const li = t.closest("[data-item]");
     if (t.closest("[data-marcar]") && li) {
       const i = item(li.dataset.item);
-      i.feito = true; i.feitoEm = Date.now(); salvar(); render();
-      aviso("Feito ✓", () => { i.feito = false; salvar(); render(); });
+      i.feito = !i.feito; i.feitoEm = i.feito ? Date.now() : null; salvar(); render();
       return;
     }
     const tb = t.closest("[data-tirar-balao]");
@@ -155,6 +163,23 @@
     if (t.closest("[data-novo-projeto]")) return editarProjeto();
     if (t.closest("[data-reativar]")) { projeto(t.dataset.reativar).status = "ativo"; salvar(); render(); return; }
     if (t.closest("[data-mais]")) return mais();
+    if (t.closest("[data-limpar]")) {
+      const pid = t.closest("[data-projeto]").dataset.projeto;
+      const feitas = dados.itens.filter((i) => i.feito && i.projetoIds.includes(pid));
+      if (!feitas.length || !confirm(`Apagar ${feitas.length} tarefa(s) riscada(s) de ${projeto(pid).nome}?`)) return;
+      // Se a tarefa também está em outro projeto, sai só deste.
+      feitas.forEach((i) => { i.projetoIds = i.projetoIds.filter((x) => x !== pid); });
+      dados.itens = dados.itens.filter((i) => i.projetoIds.length);
+      salvar(); render(); return;
+    }
+    const resumo = t.closest("[data-resumo]");
+    if (resumo) {
+      if (ignorarResumo) { ignorarResumo = false; return; }
+      const sec = resumo.closest(".projeto");
+      aplicarVista("lista", true);
+      setTimeout(() => sec.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+      return;
+    }
     if (t.closest("[data-colar]")) return colarRapido();
   });
 
@@ -359,42 +384,54 @@
   const CHAVE_VISTA = "minha-agenda-vista";
   const botaoVista = $("#btn-vista");
   function aplicarVista(modo, animar) {
-    const els = animar ? [...app.querySelectorAll(".projeto [data-item]")] : [];
+    const els = animar ? [...app.querySelectorAll(".projeto")] : [];
     const antes = new Map(els.map((el) => [el, el.getBoundingClientRect()]));
     document.body.classList.toggle("modo-baloes", modo === "baloes");
     botaoVista.textContent = modo === "baloes" ? "☰ Lista" : "◌ Balões";
     botaoVista.setAttribute("aria-pressed", modo === "baloes");
     localStorage.setItem(CHAVE_VISTA, modo);
     if (!animar || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    // Cada tarefa desliza da posição antiga para a nova.
+    // Cada projeto encolhe/cresce da forma antiga para a nova.
     els.forEach((el) => {
       const a = antes.get(el), b = el.getBoundingClientRect();
       if (!a || !b.width) return;
       el.animate([
-        { transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})` },
-        { transform: "none" },
-      ], { duration: 450, easing: "cubic-bezier(.2,.8,.2,1)" });
+        { transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})`, transformOrigin: "0 0" },
+        { transform: "none", transformOrigin: "0 0" },
+      ], { duration: 500, easing: "cubic-bezier(.2,.8,.2,1)" });
     });
   }
   botaoVista.addEventListener("click", () => aplicarVista(document.body.classList.contains("modo-baloes") ? "lista" : "baloes", true));
   aplicarVista(localStorage.getItem(CHAVE_VISTA) || "lista", false);
 
   // ---------- Mudar a ordem (alça ⋮⋮) ----------
-  let reordem = null;
-  app.addEventListener("pointerdown", (e) => {
-    const alca = e.target.closest("[data-alca], [data-alca-projeto]");
-    if (!alca) return;
-    e.preventDefault();
-    const deProjeto = alca.hasAttribute("data-alca-projeto");
-    const el = deProjeto ? alca.closest(".projeto") : alca.closest("[data-item]");
-    const lista = deProjeto ? app : el.parentElement;
+  let reordem = null, segurando = null, ignorarResumo = false;
+  const modoBaloes = () => document.body.classList.contains("modo-baloes");
+  function pegar(el, deProjeto, e) {
+    const lista = el.parentElement;
     const irmaos = () => [...lista.children].filter((x) => (deProjeto ? x.matches(".projeto") : x.matches("[data-item]")));
-    reordem = { el, lista, irmaos, deProjeto, y0: e.clientY, y: e.clientY, mudou: false };
+    reordem = { el, lista, irmaos, deProjeto, x: e.clientX, y: e.clientY, mudou: false, solto: deProjeto && modoBaloes() };
     el.classList.add("pegando");
     document.body.classList.add("arrastando");
     if (navigator.vibrate) navigator.vibrate(10);
     requestAnimationFrame(rolarReordem);
+  }
+  app.addEventListener("pointerdown", (e) => {
+    // Balão de projeto: segurar um instante para arrastar (tocar rápido abre o projeto).
+    const resumo = e.target.closest("[data-resumo]");
+    if (resumo && modoBaloes()) {
+      const el = resumo.closest(".projeto");
+      segurando = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { segurando = null; ignorarResumo = true; pegar(el, true, e); }, 350) };
+      return;
+    }
+    const alca = e.target.closest("[data-alca], [data-alca-projeto]");
+    if (!alca) return;
+    e.preventDefault();
+    const deProjeto = alca.hasAttribute("data-alca-projeto");
+    pegar(deProjeto ? alca.closest(".projeto") : alca.closest("[data-item]"), deProjeto, e);
   });
+  // Enquanto arrasta, a página não rola com o dedo (só sozinha, perto das bordas).
+  window.addEventListener("touchmove", (e) => { if (reordem) e.preventDefault(); }, { passive: false });
   function rolarReordem() {
     if (!reordem) return;
     const h = window.innerHeight, topo = barra.getBoundingClientRect().bottom;
@@ -404,7 +441,17 @@
     requestAnimationFrame(rolarReordem);
   }
   function moverReordem() {
-    const { el, lista, irmaos, y } = reordem;
+    const { el, lista, irmaos, x, y } = reordem;
+    if (reordem.solto) {
+      // Balões em grade: troca com o balão que está debaixo do dedo.
+      const todos = irmaos();
+      const outro = todos.find((o) => { if (o === el) return false; const r = o.getBoundingClientRect(); return x > r.left && x < r.right && y > r.top && y < r.bottom; });
+      if (outro) {
+        lista.insertBefore(el, todos.indexOf(el) < todos.indexOf(outro) ? outro.nextSibling : outro);
+        reordem.mudou = true;
+      }
+      return;
+    }
     for (const outro of irmaos()) {
       if (outro === el) continue;
       const r = outro.getBoundingClientRect();
@@ -414,9 +461,14 @@
       if (y > meio && elR.top < r.top) { lista.insertBefore(el, outro.nextSibling); reordem.mudou = true; break; }
     }
   }
-  window.addEventListener("pointermove", (e) => { if (reordem) { e.preventDefault(); reordem.y = e.clientY; moverReordem(); } }, { passive: false });
+  window.addEventListener("pointermove", (e) => {
+    if (segurando && Math.hypot(e.clientX - segurando.x, e.clientY - segurando.y) > 10) { clearTimeout(segurando.timer); segurando = null; }
+    if (reordem) { e.preventDefault(); reordem.x = e.clientX; reordem.y = e.clientY; moverReordem(); }
+  }, { passive: false });
   function soltarReordem() {
+    if (segurando) { clearTimeout(segurando.timer); segurando = null; }
     if (!reordem) return;
+    if (reordem.solto) setTimeout(() => (ignorarResumo = false), 60);
     const { el, irmaos, deProjeto, mudou } = reordem;
     reordem = null;
     el.classList.remove("pegando"); document.body.classList.remove("arrastando");
@@ -539,6 +591,11 @@
   window.addEventListener("pointerup", (e) => soltar(e, false));
   window.addEventListener("pointercancel", (e) => soltar(e, true));
   barra.addEventListener("contextmenu", (e) => e.preventDefault());
+  // No computador, a rodinha do mouse rola a barra para o lado.
+  barra.addEventListener("wheel", (e) => {
+    if (barra.scrollWidth <= barra.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    e.preventDefault(); barra.scrollLeft += e.deltaY;
+  }, { passive: false });
   barra.addEventListener("click", (e) => { if (e.target.closest("[data-editar-baloes]")) editarBaloes(); });
 
   function editarBaloes() {
