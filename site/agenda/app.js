@@ -76,7 +76,7 @@
       <button class="check" data-marcar aria-label="${i.feito ? "Desmarcar" : "Marcar como feito"}">${i.feito ? "✓" : ""}</button>
       <span class="texto" data-abrir>${esc(i.titulo)}
         ${i.data ? `<span class="data ${atras ? "atras" : ""}">${esc(quando(i.data))}</span>` : ""}
-        ${i.baloes.map(balao).filter(Boolean).map((b) => `<button type="button" class="balao" data-tirar-balao="${esc(b.id)}" style="--b:${esc(b.cor)}" aria-label="Tirar ${esc(b.nome)}">${esc(b.nome)}<span class="x">×</span></button>`).join("")}
+        ${i.baloes.map(balao).filter(Boolean).map((b) => `<span class="balao" style="--b:${esc(b.cor)}">${esc(b.nome)}</span>`).join("")}
         ${outros.map((p) => `<span class="tag" style="--cor:${esc(p.cor)}">${esc(p.nome)}</span>`).join("")}
         ${i.notas ? `<span class="nota">${esc(i.notas)}</span>` : ""}
       </span>
@@ -144,14 +144,6 @@
     if (t.closest("[data-marcar]") && li) {
       const i = item(li.dataset.item);
       i.feito = !i.feito; i.feitoEm = i.feito ? Date.now() : null; salvar(); render();
-      return;
-    }
-    const tb = t.closest("[data-tirar-balao]");
-    if (tb && ignorarClique) { ignorarClique = false; return; }
-    if (tb && li) {
-      const i = item(li.dataset.item), id = tb.dataset.tirarBalao, b = balao(id);
-      i.baloes = i.baloes.filter((x) => x !== id); salvar(); render();
-      aviso(`${b ? b.nome : "Balão"} tirado`, () => { i.baloes.push(id); salvar(); render(); });
       return;
     }
     if (t.closest("[data-abrir]") && li) return editarItem(item(li.dataset.item));
@@ -593,12 +585,6 @@
     if (!el) return;
     arraste = { el, id: el.dataset.balao, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, ativo: false, alvo: null };
     arraste.timer = setTimeout(() => arraste && !arraste.ativo && comecar(), 280); // segurar também começa
-  });
-  // Balão que já está numa tarefa: arrastar para outra tarefa muda; soltar fora tira.
-  app.addEventListener("pointerdown", (e) => {
-    const el = e.target.closest("[data-tirar-balao]"), li = e.target.closest("[data-item]");
-    if (!el || !li) return;
-    arraste = { el, id: el.dataset.tirarBalao, origem: li.dataset.item, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, ativo: false, alvo: null, livre: true };
   });
   window.addEventListener("pointermove", (e) => {
     if (!arraste) return;
