@@ -7,7 +7,7 @@
   const CORES = ["#c0782b", "#3d7a5a", "#3b6ea8", "#9a4f9e", "#c2453b", "#b8932a", "#2f8f8f", "#6b6f3a"];
 
   const BALOES_PADRAO = [["Editar", "#e0583f"], ["Gravar", "#d63384"], ["Fotografar", "#7b5cd6"], ["Postar", "#1f9bd1"],
-    ["Roteiro", "#d99a06"], ["Cobrar", "#2e9e5b"], ["Comprar", "#6c757d"]];
+    ["Roteiro", "#d99a06"], ["Cobrar", "#2e9e5b"], ["Pagar", "#0f9d8a"], ["Comprar", "#6c757d"]];
 
   // ---------- Dados ----------
   let dados = carregar();
@@ -286,13 +286,23 @@
         if (!i || !i.titulo) return;
         const data = /^\d{4}-\d{2}-\d{2}$/.test(i.data || "") ? i.data : "";
         const ids = [p.id, ...(i.tambem || []).map((x) => acharProjeto(x).id)];
-        const ja = dados.itens.find((x) => semAcento(x.titulo) === semAcento(i.titulo) && x.projetoIds.includes(p.id));
-        if (ja) { if (typeof i.feito === "boolean") ja.feito = i.feito; return; }
         const bs = (i.baloes || []).map((nome) => {
           let b = dados.baloes.find((x) => semAcento(x.nome) === semAcento(nome));
-          if (!b) { b = { id: novoId(), nome: String(nome).trim(), cor: "#6c757d" }; dados.baloes.push(b); }
+          if (!b) {
+            const padrao = BALOES_PADRAO.find(([n]) => semAcento(n) === semAcento(nome));
+            b = { id: novoId(), nome: String(nome).trim(), cor: padrao ? padrao[1] : "#6c757d" }; dados.baloes.push(b);
+          }
           return b.id;
         });
+        // Já existe (ex.: colou o mesmo bloco de novo): só completa, não duplica.
+        const ja = dados.itens.find((x) => semAcento(x.titulo) === semAcento(i.titulo) && x.projetoIds.includes(p.id));
+        if (ja) {
+          if (typeof i.feito === "boolean") ja.feito = i.feito;
+          if (data && !ja.data) ja.data = data;
+          ja.baloes = [...new Set([...(ja.baloes || []), ...bs])];
+          ids.forEach((id) => { if (!ja.projetoIds.includes(id)) ja.projetoIds.push(id); });
+          return;
+        }
         dados.itens.push({ id: novoId(), baloes: bs, projetoIds: [...new Set(ids)], titulo: String(i.titulo).trim(), data, notas: String(i.notas || ""), feito: !!i.feito, criado: Date.now() });
         n++;
       });
@@ -426,7 +436,27 @@
     });
   }
 
+  // Link que já traz tarefas: .../agenda/#importar=<texto em base64>.
+  // O que vem depois do # não é enviado ao servidor: fica só no celular.
+  function importarDoLink() {
+    const m = location.hash.match(/^#importar=(.+)$/);
+    if (!m) return;
+    history.replaceState(null, "", location.pathname);
+    try {
+      const b64 = m[1].replace(/-/g, "+").replace(/_/g, "/");
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const texto = new TextDecoder().decode(bytes);
+      const lista = JSON.parse(texto);
+      const nomes = [...new Set((Array.isArray(lista) ? lista : [lista]).map((x) => (x.agenda || x).projeto))];
+      if (!confirm(`Adicionar à agenda?\n\n${nomes.join(", ")}`)) return;
+      const n = importar(texto); salvar(); render();
+      aviso(`Adicionado: ${n} tarefa(s) nova(s).`);
+    } catch (e) { aviso("Esse link de importação veio quebrado."); }
+  }
+
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !dlg.open && !app.contains(document.activeElement)) render(); });
   render();
+  importarDoLink();
+  window.addEventListener("hashchange", importarDoLink);
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 })();
