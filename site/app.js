@@ -720,7 +720,10 @@ function viagem(id) {
         <a class="voltar" href="#mapa">← Voltar ao mapa</a>
         <h1>${esc(v.titulo)}</h1>
         <div class="meta">${esc(v.lugar)} · ${dataBR(v.data)} · ${v.fotos.length} fotos</div>
-        ${v.drive === "" ? "" : `<a class="botao botao-drive" href="${v.drive || DRIVE_GERAL}" target="_blank" rel="noopener">${ICONE_DRIVE} Fotos em alta no Drive</a>`}
+        ${v.drive === "" ? "" : `<a class="botao botao-drive" href="${v.drive || DRIVE_GERAL}" target="_blank" rel="noopener">
+          <span class="bd-icone">${ICONE_DRIVE}</span>
+          <span class="bd-txt"><b>Fotos em alta no Drive</b><small>As ${v.fotos.length} fotos em resolução máxima, para baixar</small></span>
+        </a>`}
       </div>
     </section>
     <section class="pagina">
@@ -1000,6 +1003,9 @@ function fecharLightbox(veioDoVoltar = false) {
   lb.hidden = true; document.body.style.overflow = "";
   lb.classList.remove("lb-info-aberta");
   pararSom();
+  clearTimeout(altaTimer);
+  if (altaImg) { altaImg.onload = altaImg.onerror = null; altaImg.src = ""; altaImg = null; }
+  lbAtual = null;
   // Se trocou a capa vendo a foto na página Espécies, atualiza os cards.
   if (capaMudou && app.querySelector(".card-especie")) {
     const y = window.scrollY; especies(); window.scrollTo(0, y);
@@ -1013,10 +1019,13 @@ function passo(d) {
 function mostrar() {
   const f = lbLista[lbIdx], v = f.viagem, e = ESPECIES[f.especie];
   zerarZoom();
+  lbAtual = f; lbEmAlta = false;
   lbImg.src = thumb(v, f.arquivo); // aparece na hora, depois troca pela grande
   const grande = new Image();
-  grande.onload = () => { if (lbLista[lbIdx] === f) lbImg.src = grande.src; };
+  grande.onload = () => { if (lbAtual === f && !lbEmAlta) lbImg.src = grande.src; };
   grande.src = web(v, f.arquivo);
+  buscarAlta(v, f);
+  prepararBaixar(f);
   lbImg.alt = e ? e.nome : f.legenda || "";
   lb.querySelectorAll(".lb-seta").forEach((b) => (b.style.display = lbLista.length > 1 ? "" : "none"));
 
@@ -1077,6 +1086,122 @@ function mostrar() {
     });
   }
 }
+
+// ---------- foto em alta e botão Baixar ----------
+// Ao abrir uma foto, ela aparece na versão leve do site. Se a pessoa fica nela,
+// a versão em alta vem do Drive por trás e só troca quando já está pronta.
+// Assim, "Salvar imagem como" e o "Salvar em Fotos" do iPhone pegam a foto grande.
+let lbAtual = null, lbEmAlta = false, altaTimer = 0, altaImg = null;
+const altasProntas = new Set();
+const lbQual = document.createElement("div");
+lbQual.className = "lb-qualidade"; lbQual.hidden = true;
+lbQual.setAttribute("aria-live", "polite");
+lb.querySelector(".lb-foto").appendChild(lbQual);
+const lbBaixar = document.createElement("button");
+lbBaixar.type = "button"; lbBaixar.className = "lb-baixar";
+lb.appendChild(lbBaixar);
+
+const urlAlta = (id) => `https://lh3.googleusercontent.com/d/${id}=s0`;
+// "=s0-d" entrega o arquivo original, idêntico ao do Drive, e deixa o site buscar (CORS).
+const urlOriginal = (id) => `https://lh3.googleusercontent.com/d/${id}=s0-d`;
+const urlDownloadDrive = (id) => `https://drive.usercontent.google.com/download?id=${id}&export=download`;
+function conexaoFraca() {
+  const c = navigator.connection;
+  return !!c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ""));
+}
+function marcarQualidade(estado) {
+  lbQual.hidden = !estado;
+  lbQual.className = `lb-qualidade ${estado || ""}`;
+  lbQual.innerHTML = {
+    baixando: `<span class="giro" aria-hidden="true"></span> Em baixa resolução · já baixando a melhor qualidade`,
+    pronta: `Já na melhor qualidade ✅`,
+    leve: `Versão leve · use “Baixar” para a foto em alta`,
+  }[estado] || "";
+}
+function buscarAlta(v, f) {
+  clearTimeout(altaTimer);
+  if (altaImg) { altaImg.onload = altaImg.onerror = null; altaImg.src = ""; altaImg = null; }
+  const id = v.driveArquivos?.[f.arquivo];
+  if (!id) return marcarQualidade(null);
+  const url = urlAlta(id);
+  if (altasProntas.has(url)) { lbEmAlta = true; lbImg.src = url; return marcarQualidade("pronta"); }
+  if (conexaoFraca()) return marcarQualidade("leve");
+  marcarQualidade("baixando");
+  // espera um pouco: quem passa rápido pelas fotos não gasta internet à toa
+  altaTimer = setTimeout(() => {
+    const img = (altaImg = new Image());
+    img.onload = async () => {
+      try { await img.decode(); } catch (_) { /* segue com a foto carregada */ }
+      if (lbAtual !== f) return;
+      altasProntas.add(url); lbEmAlta = true; lbImg.src = url; altaImg = null;
+      marcarQualidade("pronta");
+    };
+    img.onerror = () => { if (lbAtual === f) marcarQualidade("leve"); altaImg = null; };
+    img.src = url;
+  }, 900);
+}
+
+const ICONE_BAIXAR = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>`;
+const ehCelular = () => matchMedia("(pointer: coarse)").matches;
+let baixando = null; // { f, arquivo pronto para compartilhar no iPhone }
+function textoBaixar(t) { lbBaixar.innerHTML = `${ICONE_BAIXAR} <span>${t}</span>`; }
+function prepararBaixar(f) {
+  if (baixando?.f === f && baixando.pronto) return textoBaixar("Salvar na galeria");
+  if (baixando?.f === f) return;
+  baixando = null; lbBaixar.disabled = false; textoBaixar("Baixar");
+}
+function salvarComoArquivo(blob, nome) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = nome;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+async function compartilhar(arquivo) {
+  // No iPhone, o menu de compartilhar tem "Salvar Imagem", que vai direto para Fotos.
+  await navigator.share({ files: [arquivo] });
+}
+lbBaixar.addEventListener("click", async () => {
+  const f = lbAtual, v = f.viagem;
+  // segundo toque no celular: o arquivo já baixou, falta só abrir o "Salvar Imagem"
+  if (baixando?.f === f && baixando.pronto) {
+    try { await compartilhar(baixando.pronto); } catch (_) { /* cancelou */ }
+    return;
+  }
+  if (baixando) return;
+  const id = v.driveArquivos?.[f.arquivo];
+  const url = id ? urlOriginal(id) : web(v, f.arquivo);
+  baixando = { f }; lbBaixar.disabled = true; textoBaixar("Baixando…");
+  try {
+    const r = await fetch(url);
+    if (!r.ok || /text\/html/.test(r.headers.get("content-type") || "")) throw new Error("sem imagem");
+    const total = +r.headers.get("content-length") || 0;
+    const leitor = r.body.getReader(), partes = [];
+    let recebido = 0;
+    for (;;) {
+      const { done, value } = await leitor.read();
+      if (done) break;
+      partes.push(value); recebido += value.length;
+      if (total && lbAtual === f) textoBaixar(`Baixando… ${Math.round((recebido / total) * 100)}%`);
+    }
+    const blob = new Blob(partes, { type: "image/jpeg" });
+    const arquivo = new File([blob], f.arquivo, { type: "image/jpeg" });
+    lbBaixar.disabled = false;
+    if (ehCelular() && navigator.canShare?.({ files: [arquivo] })) {
+      baixando.pronto = arquivo;
+      if (lbAtual === f) textoBaixar("Salvar na galeria");
+      try { await compartilhar(arquivo); }
+      catch (e) { if (e.name !== "NotAllowedError" && e.name !== "AbortError") salvarComoArquivo(blob, f.arquivo); }
+    } else {
+      salvarComoArquivo(blob, f.arquivo);
+      baixando = null;
+      if (lbAtual === f) { textoBaixar("Baixada ✅"); setTimeout(() => lbAtual === f && !baixando && textoBaixar("Baixar"), 3000); }
+    }
+  } catch (_) {
+    // Se o Drive não deixar o site buscar o arquivo, abre o download direto.
+    baixando = null; lbBaixar.disabled = false; textoBaixar("Baixar");
+    window.open(id ? urlDownloadDrive(id) : web(v, f.arquivo), "_blank", "noopener");
+  }
+});
 
 lb.querySelector(".lb-fechar").addEventListener("click", fecharLightbox);
 lb.querySelector(".lb-ant").addEventListener("click", () => passo(-1));
