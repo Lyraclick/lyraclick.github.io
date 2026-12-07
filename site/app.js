@@ -1113,9 +1113,9 @@ function marcarQualidade(estado) {
   lbQual.hidden = !estado;
   lbQual.className = `lb-qualidade ${estado || ""}`;
   lbQual.innerHTML = {
-    baixando: `<span class="giro" aria-hidden="true"></span> Em baixa resolução · já baixando a melhor qualidade`,
-    pronta: `Já na melhor qualidade ✅`,
-    leve: `Versão leve · use “Baixar” para a foto em alta`,
+    baixando: `<span class="giro" aria-hidden="true"></span><span class="lq-txt"><b>Carregando a foto em alta…</b><small>Você está vendo a versão leve. Em instantes ela fica nítida.</small></span>`,
+    pronta: `<span class="lq-txt"><b>Já na melhor qualidade ✅</b></span>`,
+    leve: `<span class="lq-txt"><b>Versão leve</b><small>Para a foto em alta, toque em “Baixar original”.</small></span>`,
   }[estado] || "";
 }
 function buscarAlta(v, f) {
@@ -1148,7 +1148,7 @@ function textoBaixar(t) { lbBaixar.innerHTML = `${ICONE_BAIXAR} <span>${t}</span
 function prepararBaixar(f) {
   if (baixando?.f === f && baixando.pronto) return textoBaixar("Salvar na galeria");
   if (baixando?.f === f) return;
-  baixando = null; lbBaixar.disabled = false; textoBaixar("Baixar");
+  baixando = null; lbBaixar.disabled = false; textoBaixar("Baixar original");
 }
 function salvarComoArquivo(blob, nome) {
   const a = document.createElement("a");
@@ -1194,11 +1194,11 @@ lbBaixar.addEventListener("click", async () => {
     } else {
       salvarComoArquivo(blob, f.arquivo);
       baixando = null;
-      if (lbAtual === f) { textoBaixar("Baixada ✅"); setTimeout(() => lbAtual === f && !baixando && textoBaixar("Baixar"), 3000); }
+      if (lbAtual === f) { textoBaixar("Baixada ✅"); setTimeout(() => lbAtual === f && !baixando && textoBaixar("Baixar original"), 3000); }
     }
   } catch (_) {
     // Se o Drive não deixar o site buscar o arquivo, abre o download direto.
-    baixando = null; lbBaixar.disabled = false; textoBaixar("Baixar");
+    baixando = null; lbBaixar.disabled = false; textoBaixar("Baixar original");
     window.open(id ? urlDownloadDrive(id) : web(v, f.arquivo), "_blank", "noopener");
   }
 });
