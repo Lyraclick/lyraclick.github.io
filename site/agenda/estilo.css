@@ -147,3 +147,6 @@ footer .colar { text-decoration: none; background: var(--tinta); color: var(--pa
   .barra { flex-wrap: wrap; overflow: visible; }
   .barra::after { display: none; }
 }
+.linha-data { display: flex; gap: 8px; align-items: center; }
+.linha-data input { flex: 1; min-width: 0; }
+.btn.sem-data { flex: none; font-size: 13px; padding: 8px 10px; }

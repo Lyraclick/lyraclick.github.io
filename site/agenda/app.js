@@ -206,7 +206,7 @@
   function editarItem(i) {
     janela(`
       <input name="titulo" class="grande" value="${esc(i.titulo)}" required>
-      <label class="campo">Data (se tiver)<input type="date" name="data" value="${esc(i.data || "")}"></label>
+      <label class="campo">Data (se tiver)<span class="linha-data"><input type="date" name="data"><button type="button" class="btn sem-data" data-sem-data>Sem data</button></span></label>
       <div class="campo">Faz parte de
         <div class="chips">${dados.projetos.filter((p) => p.status !== "concluido" || i.projetoIds.includes(p.id)).map((p) =>
           `<label class="chip" style="--cor:${esc(p.cor)}"><input type="checkbox" name="p" value="${esc(p.id)}" ${i.projetoIds.includes(p.id) ? "checked" : ""}><span>${esc(p.nome)}</span></label>`).join("")}</div>
@@ -233,6 +233,10 @@
       Object.assign(i, { titulo, data: fd.get("data") || "", projetoIds: ps, baloes: fd.getAll("b"), notas: String(fd.get("notas") || "").trim() });
       salvar(); render();
     });
+    // A data entra só pelo valor (sem atributo value): assim o "Redefinir" do iPhone volta para vazio, não para a data antiga.
+    const campoData = form.elements.data;
+    campoData.value = i.data || "";
+    form.querySelector("[data-sem-data]").onclick = () => { campoData.value = ""; };
   }
 
   function editarProjeto(p) {
