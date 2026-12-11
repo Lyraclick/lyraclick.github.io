@@ -74,7 +74,7 @@
     const cor = (projeto(contexto) || {}).cor || corDe(i);
     return `<li class="item ${i.feito ? "feito" : ""}" data-item="${esc(i.id)}" style="--cor:${esc(cor)}">
       <button class="check" data-marcar aria-label="${i.feito ? "Desmarcar" : "Marcar como feito"}">${i.feito ? "✓" : ""}</button>
-      <span class="texto" data-abrir>${esc(i.titulo)}
+      <span class="texto" data-abrir><span class="titulo">${esc(i.titulo)}</span>
         ${i.data ? `<span class="data ${atras ? "atras" : ""}">${esc(quando(i.data))}</span>` : ""}
         ${i.baloes.map(balao).filter(Boolean).map((b) => `<span class="balao" style="--b:${esc(b.cor)}">${esc(b.nome)}</span>`).join("")}
         ${outros.map((p) => `<span class="tag" style="--cor:${esc(p.cor)}">${esc(p.nome)}</span>`).join("")}
