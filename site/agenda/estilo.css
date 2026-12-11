@@ -136,7 +136,8 @@ footer .colar { text-decoration: none; background: var(--tinta); color: var(--pa
 .aviso[hidden] { display: none; }
 
 /* Tarefa feita: fica riscada até você apagar */
-.item.feito .texto { text-decoration: line-through; text-decoration-color: var(--tinta-2); color: var(--tinta-2); }
+.item.feito .texto { color: var(--tinta-2); }
+.item.feito .titulo { text-decoration: line-through; text-decoration-color: var(--tinta-2); }
 .item.feito .texto .balao, .item.feito .texto .data { opacity: .5; }
 .item.feito .check { background: var(--cor); color: #fff; font-size: 13px; font-weight: 700; line-height: 1; display: grid; place-items: center; }
 .limpar { border: 0; background: none; color: var(--tinta-2); font-size: 13px; text-decoration: underline; cursor: pointer; padding: 6px 0 0; }
