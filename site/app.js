@@ -10,8 +10,15 @@ const GRUPOS = { ave: ["Ave", "Aves"], inseto: ["Inseto", "Insetos"], aracnideo:
 const CONFIANCA = { alta: "Identificação segura", provavel: "Provável", "a-confirmar": "A confirmar" };
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
-const thumb = (v, f) => `fotos/${v.id}/thumb/${f}`;
-const web = (v, f) => `fotos/${v.id}/web/${f}`;
+// Sem foto de capa (álbum só com vídeo), usa a miniatura do primeiro vídeo do YouTube.
+const capaVideo = (v, tam) => `https://i.ytimg.com/vi/${v.videos[0].youtube}/${tam}.jpg`;
+const thumb = (v, f) => (!f && v.videos?.length ? capaVideo(v, "hqdefault") : `fotos/${v.id}/thumb/${f}`);
+const web = (v, f) => (!f && v.videos?.length ? capaVideo(v, "maxresdefault") : `fotos/${v.id}/web/${f}`);
+// "96 fotos · 1 vídeo"
+const contagem = (v) => [
+  v.fotos.length ? `${v.fotos.length} ${v.fotos.length === 1 ? "foto" : "fotos"}` : "",
+  v.videos?.length ? `${v.videos.length} ${v.videos.length === 1 ? "vídeo" : "vídeos"}` : "",
+].filter(Boolean).join(" · ") || "0 fotos";
 const dataBR = (iso) => { const [a, m, d] = iso.split("-"); return `${+d} de ${MESES[m - 1]} de ${a}`; };
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 // Link da foto em alta: o arquivo no Drive, se conhecido; senão a pasta da viagem.
@@ -171,7 +178,7 @@ function mapa(esp) {
         <h3>${esc(v.titulo)}</h3>
         <p>${esc(v.local ? v.local + " · " : "")}${esc(v.lugar)}<br>${dataBR(v.data)} · ${e
           ? `${fotosDaEspecie(v)} ${fotosDaEspecie(v) === 1 ? "foto" : "fotos"} de ${esc(e.nome.toLowerCase())}`
-          : `${v.fotos.length} fotos`}</p>
+          : contagem(v)}</p>
         <a class="botao" href="#${v.id}">${e ? "Ver as fotos →" : "Abrir álbum →"}</a>
       </div>
     </div>`;
@@ -694,7 +701,7 @@ function viagens() {
             <div class="card-corpo">
               <h3>${esc(v.titulo)}</h3>
               <div class="meta">${esc(v.lugar)} · ${dataBR(v.data)}</div>
-              <div class="meta">${v.fotos.length} fotos · ${n} espécies</div>
+              <div class="meta">${contagem(v)}${n ? ` · ${n} ${n === 1 ? "espécie" : "espécies"}` : ""}</div>
             </div>
           </a>`;
         }).join("")}
@@ -719,8 +726,8 @@ function viagem(id) {
       <div class="txt">
         <a class="voltar" href="#mapa">← Voltar ao mapa</a>
         <h1>${esc(v.titulo)}</h1>
-        <div class="meta">${esc(v.lugar)} · ${dataBR(v.data)} · ${v.fotos.length} fotos</div>
-        ${v.drive === "" ? "" : `<a class="botao botao-drive" href="${v.drive || DRIVE_GERAL}" target="_blank" rel="noopener">
+        <div class="meta">${esc(v.lugar)} · ${dataBR(v.data)} · ${contagem(v)}</div>
+        ${v.drive === "" || !v.fotos.length ? "" : `<a class="botao botao-drive" href="${v.drive || DRIVE_GERAL}" target="_blank" rel="noopener">
           <span class="bd-icone">${ICONE_DRIVE}</span>
           <span class="bd-txt"><b>Fotos em alta no Drive</b><small>As ${v.fotos.length} fotos em resolução máxima, para baixar</small></span>
         </a>`}
@@ -728,12 +735,24 @@ function viagem(id) {
     </section>
     <section class="pagina">
       <p class="resumo">${esc(v.resumo)}</p>
+      ${v.videos?.length ? `
+        <h2 class="sec-titulo">${v.videos.length === 1 ? "Vídeo" : "Vídeos"}</h2>
+        <div class="videos">
+          ${v.videos.map((vd) => `
+          <figure class="video">
+            <button class="video-play" data-yt="${esc(vd.youtube)}" aria-label="Assistir ${esc(vd.titulo || "o vídeo")}">
+              <img src="https://i.ytimg.com/vi/${esc(vd.youtube)}/hqdefault.jpg" alt="" loading="lazy">
+              <span class="video-icone" aria-hidden="true"></span>
+            </button>
+            ${vd.titulo ? `<figcaption>${esc(vd.titulo)}</figcaption>` : ""}
+          </figure>`).join("")}
+        </div>` : ""}
       ${especiesAqui.length ? `
         <h2 class="sec-titulo">Espécies encontradas${novas.length ? ` · <span class="sec-novas">${novas.length === especiesAqui.length ? (novas.length === 1 ? "nova na caderneta" : "todas novas na caderneta") : `${novas.length} ${novas.length === 1 ? "nova" : "novas"} na caderneta`}</span>` : ""}</h2>
         <div class="chips" id="chips-esp">
           ${especiesAqui.map((k) => `<button class="chip" data-esp="${k}">${novas.includes(k) ? `<span class="novo">Novo!</span> ` : ""}${esc(ESPECIES[k].nome)} <i>${esc(ESPECIES[k].cientifico)}</i></button>`).join("")}
         </div>` : ""}
-      <div class="filtros" id="filtros">
+      <div class="filtros" id="filtros"${v.fotos.length ? "" : " hidden"}>
         <button class="chip ativo" data-tipo="">Todas</button>
         ${tiposAqui.map((t) => `<button class="chip" data-tipo="${t}">${TIPOS[t]}</button>`).join("")}
       </div>
@@ -742,6 +761,14 @@ function viagem(id) {
 
   let filtro = { tipo: "", esp: especiesAqui.includes(albumFiltroInicial) ? albumFiltroInicial : "" };
   albumFiltroInicial = "";
+  app.querySelectorAll(".video-play").forEach((b) => b.addEventListener("click", () => {
+    const f = document.createElement("iframe");
+    f.src = `https://www.youtube-nocookie.com/embed/${b.dataset.yt}?autoplay=1&rel=0&playsinline=1`;
+    f.title = b.getAttribute("aria-label");
+    f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+    f.allowFullscreen = true;
+    b.replaceWith(f);
+  }));
   const grade = document.getElementById("grade");
 
   function desenhar() {

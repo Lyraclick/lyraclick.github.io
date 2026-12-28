@@ -932,4 +932,20 @@ const VIAGENS = [
       { arquivo: "DSC09212-wonder-4.jpg", tipo: "paisagem", legenda: "Chegando em Pardinho" },
     ],
   },
+  {
+    id: "torre-piratininga-2026-12",
+    titulo: "A torre de telefonia abandonada",
+    local: "Torre abandonada",
+    lugar: "Piratininga, perto de Bauru, SP",
+    data: "2026-12-28",
+    lat: -22.431472,
+    lng: -49.126667,
+    capa: "",
+    drive: "",
+    driveArquivos: {},
+    videos: [{ youtube: "ryxOHfiFmwI", titulo: "" }],
+    resumo:
+      "Uma ida até uma torre de telefonia abandonada no meio do campo, em Piratininga, perto de Bauru.",
+    fotos: [],
+  },
 ];
