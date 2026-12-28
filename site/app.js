@@ -14,6 +14,11 @@ const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "o
 const capaVideo = (v, tam) => `https://i.ytimg.com/vi/${v.videos[0].youtube}/${tam}.jpg`;
 const thumb = (v, f) => (!f && v.videos?.length ? capaVideo(v, "hqdefault") : `fotos/${v.id}/thumb/${f}`);
 const web = (v, f) => (!f && v.videos?.length ? capaVideo(v, "maxresdefault") : `fotos/${v.id}/web/${f}`);
+// quantas fotos do álbum já estão no Drive
+const comAlta = (v) => {
+  const n = v.fotos.filter((f) => v.driveArquivos?.[f.arquivo]).length;
+  return !n || n === v.fotos.length ? `As ${v.fotos.length} fotos` : `${n} das ${v.fotos.length} fotos`;
+};
 // "96 fotos · 1 vídeo"
 const contagem = (v) => [
   v.fotos.length ? `${v.fotos.length} ${v.fotos.length === 1 ? "foto" : "fotos"}` : "",
@@ -729,7 +734,7 @@ function viagem(id) {
         <div class="meta">${esc(v.lugar)} · ${dataBR(v.data)} · ${contagem(v)}</div>
         ${v.drive === "" || !v.fotos.length ? "" : `<a class="botao botao-drive" href="${v.drive || DRIVE_GERAL}" target="_blank" rel="noopener">
           <span class="bd-icone">${ICONE_DRIVE}</span>
-          <span class="bd-txt"><b>Fotos em alta no Drive</b><small>As ${v.fotos.length} fotos em resolução máxima, para baixar</small></span>
+          <span class="bd-txt"><b>Fotos em alta no Drive</b><small>${comAlta(v)} em resolução máxima, para baixar</small></span>
         </a>`}
       </div>
     </section>
@@ -1128,6 +1133,9 @@ const lbBaixar = document.createElement("button");
 lbBaixar.type = "button"; lbBaixar.className = "lb-baixar";
 lb.appendChild(lbBaixar);
 
+// O Google recusa parte dos pedidos (erro 429) quando eles dizem de qual site vieram.
+// Por isso as fotos do Drive são pedidas com "no-referrer".
+lbImg.referrerPolicy = "no-referrer";
 const urlAlta = (id) => `https://lh3.googleusercontent.com/d/${id}=s0`;
 // "=s0-d" entrega o arquivo original, idêntico ao do Drive, e deixa o site buscar (CORS).
 const urlOriginal = (id) => `https://lh3.googleusercontent.com/d/${id}=s0-d`;
@@ -1143,39 +1151,49 @@ function marcarQualidade(estado) {
     baixando: `<span class="giro" aria-hidden="true"></span><span class="lq-txt"><b>Carregando a foto em alta…</b><small>Você está vendo a versão leve. Em instantes ela fica nítida.</small></span>`,
     pronta: `<span class="lq-txt"><b>Já na melhor qualidade ✅</b></span>`,
     leve: `<span class="lq-txt"><b>Versão leve</b><small>Para a foto em alta, toque em “Baixar original”.</small></span>`,
+    semlink: `<span class="lq-txt"><b>Sem versão em alta</b><small>Esta foto ainda não tem link com o Drive.</small></span>`,
   }[estado] || "";
 }
 function buscarAlta(v, f) {
   clearTimeout(altaTimer);
   if (altaImg) { altaImg.onload = altaImg.onerror = null; altaImg.src = ""; altaImg = null; }
   const id = v.driveArquivos?.[f.arquivo];
-  if (!id) return marcarQualidade(null);
+  if (!id) return marcarQualidade("semlink");
   const url = urlAlta(id);
   if (altasProntas.has(url)) { lbEmAlta = true; lbImg.src = url; return marcarQualidade("pronta"); }
   if (conexaoFraca()) return marcarQualidade("leve");
   marcarQualidade("baixando");
   // espera um pouco: quem passa rápido pelas fotos não gasta internet à toa
-  altaTimer = setTimeout(() => {
+  const carregar = (tentativa) => {
     const img = (altaImg = new Image());
+    img.referrerPolicy = "no-referrer";
     img.onload = async () => {
       try { await img.decode(); } catch (_) { /* segue com a foto carregada */ }
       if (lbAtual !== f) return;
       altasProntas.add(url); lbEmAlta = true; lbImg.src = url; altaImg = null;
       marcarQualidade("pronta");
     };
-    img.onerror = () => { if (lbAtual === f) marcarQualidade("leve"); altaImg = null; };
+    img.onerror = () => {
+      altaImg = null;
+      if (lbAtual !== f) return;
+      if (tentativa < 3) altaTimer = setTimeout(() => carregar(tentativa + 1), 1500 * tentativa);
+      else marcarQualidade("leve");
+    };
     img.src = url;
-  }, 900);
+  };
+  altaTimer = setTimeout(() => carregar(1), 900);
 }
 
 const ICONE_BAIXAR = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>`;
 const ehCelular = () => matchMedia("(pointer: coarse)").matches;
 let baixando = null; // { f, arquivo pronto para compartilhar no iPhone }
 function textoBaixar(t) { lbBaixar.innerHTML = `${ICONE_BAIXAR} <span>${t}</span>`; }
+// sem link com o Drive, o botão baixa a versão do site, então não promete o original
+const nomeBaixar = (f) => (f.viagem.driveArquivos?.[f.arquivo] ? "Baixar original" : "Baixar versão leve");
 function prepararBaixar(f) {
   if (baixando?.f === f && baixando.pronto) return textoBaixar("Salvar na galeria");
   if (baixando?.f === f) return;
-  baixando = null; lbBaixar.disabled = false; textoBaixar("Baixar original");
+  baixando = null; lbBaixar.disabled = false; textoBaixar(nomeBaixar(f));
 }
 function salvarComoArquivo(blob, nome) {
   const a = document.createElement("a");
@@ -1199,7 +1217,7 @@ lbBaixar.addEventListener("click", async () => {
   const url = id ? urlOriginal(id) : web(v, f.arquivo);
   baixando = { f }; lbBaixar.disabled = true; textoBaixar("Baixando…");
   try {
-    const r = await fetch(url);
+    const r = await fetch(url, { referrerPolicy: "no-referrer" });
     if (!r.ok || /text\/html/.test(r.headers.get("content-type") || "")) throw new Error("sem imagem");
     const total = +r.headers.get("content-length") || 0;
     const leitor = r.body.getReader(), partes = [];
@@ -1221,11 +1239,11 @@ lbBaixar.addEventListener("click", async () => {
     } else {
       salvarComoArquivo(blob, f.arquivo);
       baixando = null;
-      if (lbAtual === f) { textoBaixar("Baixada ✅"); setTimeout(() => lbAtual === f && !baixando && textoBaixar("Baixar original"), 3000); }
+      if (lbAtual === f) { textoBaixar("Baixada ✅"); setTimeout(() => lbAtual === f && !baixando && textoBaixar(nomeBaixar(f)), 3000); }
     }
   } catch (_) {
     // Se o Drive não deixar o site buscar o arquivo, abre o download direto.
-    baixando = null; lbBaixar.disabled = false; textoBaixar("Baixar original");
+    baixando = null; lbBaixar.disabled = false; textoBaixar(nomeBaixar(f));
     window.open(id ? urlDownloadDrive(id) : web(v, f.arquivo), "_blank", "noopener");
   }
 });
