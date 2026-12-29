@@ -29,10 +29,18 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 // Link da foto em alta: o arquivo no Drive, se conhecido; senão a pasta da viagem.
 const linkDrive = (v, f) => {
   const id = v.driveArquivos?.[f.arquivo];
-  return id ? `https://drive.google.com/file/d/${id}/view` : v.drive || DRIVE_GERAL;
+  return id ? `https://drive.google.com/file/d/${id}/view` : subalbum(v, f.album)?.drive || v.drive || DRIVE_GERAL;
 };
 const ICONE_DRIVE = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>`;
 const viagensOrdenadas = () => [...VIAGENS].sort((a, b) => b.data.localeCompare(a.data));
+
+// Álbum dentro da viagem (ex.: #torre-.../davi). As fotos dele também entram em v.fotos, marcadas
+// com o álbum, para contar na caderneta, no mapa e nas espécies.
+VIAGENS.forEach((v) => (v.subalbuns || []).forEach((s) => {
+  s.fotos.forEach((f) => { f.album = s.id; v.fotos.push(f); });
+  v.driveArquivos = { ...v.driveArquivos, ...s.driveArquivos };
+}));
+const subalbum = (v, id) => v.subalbuns?.find((s) => s.id === id);
 
 // Todas as fotos de todas as viagens, com a viagem junto.
 function todasAsFotos() {
@@ -75,7 +83,7 @@ let mapasRoteiro = []; // mapas da aba Roteiro, fechados ao trocar de tela
 let albumFiltroInicial = ""; // espécie para o álbum já abrir filtrado (vindo do mapa de uma espécie)
 function mostrarTela(token) {
   let rota = token, param = "";
-  if (VIAGENS.some((v) => v.id === token)) { rota = "viagem"; param = token; }
+  if (VIAGENS.some((v) => v.id === token || v.subalbuns?.some((s) => `${v.id}/${s.id}` === token))) { rota = "viagem"; param = token; }
   // #mapa-sabia-laranjeira: o mapa só com os lugares onde vimos essa espécie
   if (token.startsWith("mapa-") && ESPECIES[token.slice(5)]) { rota = "mapa"; param = token.slice(5); }
   if (!(rota in rotas)) rota = "";
@@ -715,21 +723,34 @@ function viagens() {
 }
 
 // ---------- álbum ----------
-function viagem(id) {
-  const v = VIAGENS.find((x) => x.id === id);
-  if (!v) return viagens();
+function viagem(token) {
+  const [id, idSub] = token.split("/");
+  const viagemToda = VIAGENS.find((x) => x.id === id);
+  if (!viagemToda) return viagens();
+  // vindo do mapa de uma espécie que só aparece no álbum de dentro: abre direto nele
+  const soNoSub = !idSub && albumFiltroInicial && !viagemToda.fotos.some((f) => !f.album && f.especie === albumFiltroInicial)
+    && viagemToda.fotos.find((f) => f.especie === albumFiltroInicial)?.album;
+  if (soNoSub) {
+    try { history.replaceState(null, "", `#${id}/${soNoSub}`); } catch (_) { /* a página publicada pode não permitir */ }
+    return viagem(`${id}/${soNoSub}`);
+  }
+  const sub = subalbum(viagemToda, idSub);
+  // v: o que esta página mostra, só com as fotos deste álbum
+  const v = sub
+    ? { ...viagemToda, ...sub, id, videos: [], subalbuns: [] }
+    : { ...viagemToda, fotos: viagemToda.fotos.filter((f) => !f.album) };
   document.title = `${v.titulo} · Vida na Natureza`;
 
   const especiesAqui = [...new Set(v.fotos.filter((f) => f.especie).map((f) => f.especie))];
   const tiposAqui = Object.keys(TIPOS).filter((t) => v.fotos.some((f) => f.tipo === t));
   const cad = caderneta();
-  const novas = especiesAqui.filter((k) => cad[k]?.primeira === v);
+  const novas = especiesAqui.filter((k) => cad[k]?.primeira === viagemToda);
 
   app.innerHTML = `
     <section class="album-capa">
       <img src="${web(v, v.capa)}" alt="">
       <div class="txt">
-        <a class="voltar" href="#mapa">← Voltar ao mapa</a>
+        ${sub ? `<a class="voltar" href="#${id}">← ${esc(viagemToda.titulo)}</a>` : `<a class="voltar" href="#mapa">← Voltar ao mapa</a>`}
         <h1>${esc(v.titulo)}</h1>
         <div class="meta">${esc(v.lugar)} · ${dataBR(v.data)} · ${contagem(v)}</div>
         ${v.drive === "" || !v.fotos.length ? "" : `<a class="botao botao-drive" href="${v.drive || DRIVE_GERAL}" target="_blank" rel="noopener">
@@ -757,6 +778,15 @@ function viagem(id) {
         <div class="chips" id="chips-esp">
           ${especiesAqui.map((k) => `<button class="chip" data-esp="${k}">${novas.includes(k) ? `<span class="novo">Novo!</span> ` : ""}${esc(ESPECIES[k].nome)} <i>${esc(ESPECIES[k].cientifico)}</i></button>`).join("")}
         </div>` : ""}
+      ${v.subalbuns?.length ? `
+        <h2 class="sec-titulo">Outro álbum desta viagem</h2>
+        <div class="subalbuns">
+          ${v.subalbuns.map((s) => `
+          <a class="subalbum" href="#${id}/${s.id}">
+            <img src="${thumb(v, s.capa)}" alt="" loading="lazy">
+            <span class="subalbum-txt"><b>${esc(s.titulo)}</b><small>${contagem(s)}</small><span class="subalbum-abrir">Abrir álbum →</span></span>
+          </a>`).join("")}
+        </div>` : ""}
       <div class="filtros" id="filtros"${v.fotos.length ? "" : " hidden"}>
         <button class="chip ativo" data-tipo="">Todas</button>
         ${tiposAqui.map((t) => `<button class="chip" data-tipo="${t}">${TIPOS[t]}</button>`).join("")}
@@ -778,7 +808,7 @@ function viagem(id) {
 
   function desenhar() {
     const lista = v.fotos
-      .map((f) => ({ ...f, viagem: v }))
+      .map((f) => ({ ...f, viagem: viagemToda }))
       .filter((f) => (!filtro.tipo || f.tipo === filtro.tipo) && (!filtro.esp || f.especie === filtro.esp));
     grade.innerHTML = lista.map((f, i) => {
       const e = ESPECIES[f.especie];
@@ -1095,7 +1125,7 @@ function mostrar() {
       <p class="legenda">${esc(f.legenda || "")}</p>
     `}
     <div class="rodape">
-      <a href="#${v.id}" style="color:inherit">${esc(v.titulo)}</a> · ${dataBR(v.data)}<br>
+      <a href="#${v.id}${f.album ? `/${f.album}` : ""}" style="color:inherit">${esc(v.titulo)}${f.album ? ` · ${esc(subalbum(v, f.album).titulo)}` : ""}</a> · ${dataBR(v.data)}<br>
       ${lbIdx + 1} de ${lbLista.length} · ${esc(f.arquivo)}
     </div>`;
   // Som: passar para outra foto da mesma espécie não interrompe o canto.
